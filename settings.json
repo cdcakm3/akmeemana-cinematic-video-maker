@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.6",
-  "appVersion": "3.0.0",
-  "minAppVersion": "3.0.0",
-  "notesSi": "v3.0.0: TV programme quality cinematic motion graphics, text නැහැ, slides නැහැ (data+images විතරයි), rotated/upside-down clips auto fix, shake අයින් කරලා steadiest කොටස්, හරි crop, colour grade, lag නැති smooth export.",
+  "settingsVersion": "2026.12.30.7",
+  "appVersion": "3.1.0",
+  "minAppVersion": "3.1.0",
+  "notesSi": "v3.1.0: CapCut-style transitions, filters, animations, motion graphics, keyframes සහ cinematic speed ramping (slow-mo → fast → slow). Text නැහැ, voice-over නැහැ, slides නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
