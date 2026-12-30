@@ -17,13 +17,14 @@ canvas{width:100%;aspect-ratio:16/9;background:#000;border:2px solid var(--gold)
 progress{width:100%;height:18px}.pill{border:1px solid var(--gold);color:var(--gold2);border-radius:999px;padding:5px 12px}
 .warn{background:#3a2b05;border:1px solid var(--gold);border-radius:12px;padding:12px}.list{max-height:180px;overflow:auto;font-size:13px;color:var(--muted);line-height:1.6}
 </style></head><body>
-<header><div><h1>අක්මීමන සිනමාත්මක වීඩියෝ නිර්මාපකය</h1><div class="small">ෆෝල්ඩරය තෝරන්න · දත්ත ස්වයංක්‍රීයව කියවයි · සිනමාත්මක වීඩියෝව සාදයි</div></div><div class="row" style="align-items:center"><span class="pill" id="versionPill">Version 1.4.0</span><button id="updateBtn" style="width:auto">⬆ Update</button><span class="pill" id="totalPill">මුළු කාලය: —</span></div></header>
+<header><div><h1>අක්මීමන සිනමාත්මක වීඩියෝ නිර්මාපකය</h1><div class="small">ෆෝල්ඩරය තෝරන්න · දත්ත ස්වයංක්‍රීයව කියවයි · සිනමාත්මක වීඩියෝව සාදයි</div></div><div class="row" style="align-items:center"><span class="pill" id="versionPill">Version 1.4.1</span><button id="updateBtn" style="width:auto">⬆ Update</button><span class="pill" id="totalPill">මුළු කාලය: —</span></div></header>
 <main>
 <section>
 <div class="card warn"><strong>වැදගත් නීතිය</strong><div class="small">නිලධාරීන්ගේ සංඛ්‍යාව වීඩියෝවේ කිසිම තැනක සංඛ්‍යාත්මකව දක්වන්නේ නැත. හඬ කැවීම පසුව එක් කළ හැකිය.</div></div>
 <div class="card"><h2>1. දත්ත ෆෝල්ඩරය තෝරන්න</h2>
 <p class="small">මෙම යෙදුම සමඟ ඇති <b>data</b> ෆෝල්ඩරය තෝරන්න. එහි ඇති රූප, වීඩියෝ කොටස්, සම්මාන වීඩියෝව, data.json, හඬ සහ සංගීතය ස්වයංක්‍රීයව හඳුනා ගනී.</p>
 <label class="filebtn" style="width:100%">📁 දත්ත ෆෝල්ඩරය තෝරන්න<input id="folderInput" type="file" webkitdirectory directory multiple hidden></label>
+<label class="filebtn secondary" style="width:100%;margin-top:10px">📱 Android: රූප / වීඩියෝ / data.json files තෝරන්න<input id="filesInput" type="file" accept="image/*,video/*,audio/*,application/json,.json" multiple hidden></label>
 <div class="row" style="margin-top:10px"><button class="secondary" id="demoBtn">නියැදි දත්තවලින් පෙරදසුන</button></div>
 <p class="small" id="detectStatus">තවම ෆෝල්ඩරයක් තෝරා නැත.</p><div class="list" id="fileList"></div></div>
 
@@ -101,6 +102,7 @@ async function loadFolder(files){
  $('fileList').innerHTML=names.map(esc).join('<br>');renderClipManager();restoreSavedWork();updateTotal();drawIdle();
 }
 $('folderInput').addEventListener('change',e=>loadFolder([...e.target.files]));
+$('filesInput').addEventListener('change',e=>loadFolder([...e.target.files]));
 $('demoBtn').onclick=useDemo;
 function bindAudio(input,audio){$(input).addEventListener('change',e=>{if(e.target.files[0])$(audio).src=URL.createObjectURL(e.target.files[0])})}
 bindAudio('voiceInput','voiceAudio');bindAudio('musicInput','musicAudio');$('musicAudio').volume=.22;
@@ -255,7 +257,7 @@ $('exportBtn').onclick=async()=>{
  if(!mime){alert('මෙම බ්‍රවුසරය වීඩියෝ නිර්යාත කිරීමට සහාය නොදක්වයි. Edge හෝ Chrome භාවිතා කරන්න.');return}
  chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:28000000});
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='akmeemana-cinematic-video.webm';a.click();$('status').textContent='වීඩියෝව නිර්යාත වුණා. බාගත වූ ගොනුව පරීක්ෂා කරන්න.';if(audioCtx)audioCtx.close()};
+ recorder.onstop=async()=>{const blob=new Blob(chunks,{type:'video/webm'});$('status').textContent='වීඩියෝව save කරනවා…';await saveBlob(blob,'akmeemana-cinematic-video.webm');$('status').textContent='වීඩියෝව නිර්යාත වුණා. Downloads folder එකේ akmeemana-cinematic-video.webm ගොනුව පරීක්ෂා කරන්න.';if(audioCtx)audioCtx.close()};
  recorder.start(1000);$('status').textContent='නිර්යාත වෙමින් පවතී… පිටුව වසා දමන්න එපා.';playSequence(true);
 };
 
@@ -305,7 +307,7 @@ $('autoArrangeBtn').onclick=()=>{
  renderClipManager();updateTotal();$('status').textContent='කොටස් ගැළපෙන තැන්වලට arrange කළා. පෙරදසුනෙන් බලලා අවශ්‍ය නම් වෙනස් කරන්න.';
 };
 
-const APP_VERSION='1.4.0';
+const APP_VERSION='1.4.1';
 const UPDATE_URL='https://drive.google.com/file/d/1950fdWBqYti6c_5cP-e7HjV0ryj2fFdE/view?usp=drivesdk';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
@@ -330,9 +332,26 @@ function saveWork(show=false){
   if(show)$('status').textContent='ඔබේ වැඩ save වුණා. දැන් update කළත් settings නැති වෙන්නේ නැහැ.';
  }catch(e){console.warn(e)}
 }
+
+async function saveBlob(blob,name){
+ if(window.AndroidBridge&&AndroidBridge.startSave){
+  try{
+   AndroidBridge.startSave(name,blob.type||'application/octet-stream');
+   const CH=768*1024;
+   for(let off=0;off<blob.size;off+=CH){
+    const buf=await blob.slice(off,off+CH).arrayBuffer();
+    let bin='';const bytes=new Uint8Array(buf);
+    for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+    AndroidBridge.appendChunk(btoa(bin));
+   }
+   AndroidBridge.finishSave();
+   return true;
+  }catch(e){console.warn(e)}
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();return false;
+}
 function downloadBackup(){
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(collectWork(),null,2)],{type:'application/json'}));
- a.download='akmeemana-work-backup.json';a.click();
+ saveBlob(new Blob([JSON.stringify(collectWork(),null,2)],{type:'application/json'}),'akmeemana-work-backup.json');
 }
 function restoreSavedWork(){
  const injected=window.__RESTORED_WORK__;
