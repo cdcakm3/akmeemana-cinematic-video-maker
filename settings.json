@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.2",
-  "appVersion": "1.4.1",
-  "minAppVersion": "1.4.0",
-  "notesSi": "Android app එකටත් හරියන විදියට files select කරන button එකයි, export එක Downloads එකට save වෙන එකයි update වුණා.",
+  "settingsVersion": "2026.12.30.3",
+  "appVersion": "2.0.0",
+  "minAppVersion": "2.0.0",
+  "notesSi": "අලුත් Advanced Editor v2.0.0: එක button එකෙන් හොඳම video එක auto හැදෙනවා. Slides ඒ විදියට දාන්නේ නැහැ — data එකෙන් අලුත් motion graphics, animated counters, charts, framed photo cards හැදෙනවා. Voice-over නැහැ, music විතරයි.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
@@ -212,5 +212,6 @@
       "projects": "ජනතාව වෙනුවෙන් අපේ විශේෂ වැඩසටහන්",
       "thanks": "ඔබ නිසායි — ඔබ සැමට අපේ ප්‍රණාමය!"
     }
-  }
+  },
+  "template": "gala"
 }
