@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.8",
-  "appVersion": "3.1.1",
-  "minAppVersion": "3.1.1",
-  "notesSi": "v3.1.1: update banner එක ඔබපු ගමන් අලුත් version එක auto එනවා. CapCut transitions/filters/animations/keyframes/speed ramping. Text නැහැ, voice-over නැහැ, slides නැහැ.",
+  "settingsVersion": "2026.12.30.9",
+  "appVersion": "3.1.2",
+  "minAppVersion": "3.1.2",
+  "notesSi": "v3.1.2: app එක suddenly close වෙන ප්‍රශ්නය හැදුවා — memory අඩුවෙන් media load වෙනවා, preview එක සැහැල්ලුයි, crash වුණොත් work එක restore වෙනවා. CapCut transitions/filters/animations/keyframes/speed ramping. Text නැහැ, voice-over නැහැ, slides නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,

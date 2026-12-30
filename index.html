@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.1.1';
+const W=1920,H=1080,APP_VERSION='3.1.2';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -193,7 +193,7 @@ async function loadFiles(files){
    const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);setTimeout(()=>r(false),4000)});
    if(ok)images.push({id:uid(),name:f.name,path,el:img,thumb:url});continue}
   if(f.type.startsWith('video/')||/\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name)){const url=URL.createObjectURL(f),v=document.createElement('video');
-   v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;
+   v.src=url;v.muted=true;v.playsInline=true;v.preload='metadata';v.loop=false;
    const ok=await new Promise(r=>{v.onloadedmetadata=()=>r(isFinite(v.duration)&&v.videoWidth>0);v.onerror=()=>r(false);setTimeout(()=>r(isFinite(v.duration)&&v.videoWidth>0),3500)});
    if(ok){try{v.currentTime=Math.min(0.6,Math.max(0.1,v.duration/3));
      await new Promise(r=>{v.onseeked=r;setTimeout(r,900)})}catch(e){}}
@@ -1659,7 +1659,7 @@ async function analyseClip(v){
  /* rotation: try 4 orientations, face detection first, sky heuristic second */
  let bestRot=portrait?90:0,bestScore=-1e9,faceBox=null,method='dimensions';
  for(const rot of[0,90,180,270]){
-  const fr=grabFrame(el,rot,240,135);
+  const fr=grabFrame(el,rot,160,90);
   const fs=await faceScore(fr);
   let score;
   if(fs&&fs.score>0){score=100+fs.score*10;if(score>bestScore)faceBox=fs.box;method='face'}
@@ -1668,18 +1668,18 @@ async function analyseClip(v){
  /* only override dimension default with strong evidence, else keep it:
     sideways phone clips are portrait; upside-down needs face/sky proof */
  if(method!=='face'){bestRot=portrait?90:0;
-  if(!portrait){const fr0=grabFrame(el,0,240,135);
+  if(!portrait){const fr0=grabFrame(el,0,160,90);
    if(skyScore(fr0)<-26)bestRot=180}}
  v.autoRotate=bestRot;v.rotationMethod=method;
  v.focus=faceBox?{x:clamp(faceBox.x,.2,.8),y:clamp(faceBox.y,.18,.75)}:{x:.5,y:.42};
  /* shake: sample frame diffs, find steadiest window */
- const samples=[];const N=Math.min(18,Math.max(6,Math.floor(dur*2)));
+ const samples=[];const N=Math.min(12,Math.max(6,Math.floor(dur*1.5)));
  let prev=null;
  for(let i=0;i<N;i++){const t=dur*(i+.5)/N;await seekVideo(el,t);
-  const c=document.createElement('canvas');c.width=96;c.height=54;
+  const c=document.createElement('canvas');c.width=80;c.height=45;
   const g=c.getContext('2d',{willReadFrequently:true});
-  try{g.drawImage(el,0,0,96,54)}catch(e){}
-  const d=g.getImageData(0,0,96,54).data;const gray=new Float32Array(96*54);
+  try{g.drawImage(el,0,0,80,45)}catch(e){}
+  const d=g.getImageData(0,0,80,45).data;const gray=new Float32Array(80*45);
   for(let px=0;px<gray.length;px++){const j=px*4;gray[px]=d[j]*.3+d[j+1]*.59+d[j+2]*.11}
   let diff=0;
   if(prev){let s=0;for(let px=0;px<gray.length;px++)s+=Math.abs(gray[px]-prev[px]);
@@ -2060,7 +2060,7 @@ exportVideo=async function(auto=false){
  if(!mime){alert('මෙම browser එක video export එකට support කරන්නේ නැහැ.');exporting=false;return}
  const isMp4=mime.startsWith('video/mp4'),ext=isMp4?'mp4':'webm';
  const chunks=[];const recorder=new MediaRecorder(stream,
-  {mimeType:mime,videoBitsPerSecond:20000000,audioBitsPerSecond:160000});
+  {mimeType:mime,videoBitsPerSecond:(typeof LOW_END!=='undefined'&&LOW_END?12000000:20000000),audioBitsPerSecond:160000});
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  $('exportModal').style.display='flex';
  const tot=totalDur(),t0=performance.now();
@@ -2806,6 +2806,192 @@ buildTimelineAuto=function(){
  });
  renderTimeline();renderProps()};
 
+
+
+/* ================================================================
+   v3.1.2 — STABILITY: sudden-close / OOM crash fixes.
+   Memory-light media, 720p preview, adaptive quality, crash
+   recovery, per-file isolation. One-button auto unchanged.
+   ================================================================ */
+const IS_ANDROID=/Android/i.test(navigator.userAgent)||!!window.AndroidBridge;
+const DEVICE_MEM=navigator.deviceMemory||(IS_ANDROID?2:4);
+const DEVICE_CORES=navigator.hardwareConcurrency||4;
+const LOW_END=IS_ANDROID||DEVICE_MEM<=2||DEVICE_CORES<=4;
+if(LOW_END){fxScale=Math.min(fxScale,.55);fx.fxGrain=false;fx.fxLaser=false}
+else if(DEVICE_MEM<=4)fxScale=Math.min(fxScale,.8);
+const yieldUI=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+/* --- crash recovery + friendly errors (never silently close) --- */
+let crashRecovered=false;
+try{
+ const prev=JSON.parse(localStorage.getItem('akmeemanaSessionAlive')||'null');
+ if(prev&&prev.alive&&Date.now()-prev.ts>4000&&localStorage.getItem('akmeemanaWorkV2'))crashRecovered=true;
+}catch(e){}
+function heartbeat(){try{localStorage.setItem('akmeemanaSessionAlive',JSON.stringify({alive:true,ts:Date.now()}))}catch(e){}}
+heartbeat();setInterval(heartbeat,3000);
+window.addEventListener('pagehide',()=>{try{localStorage.setItem('akmeemanaSessionAlive',JSON.stringify({alive:false,ts:Date.now()}));
+ localStorage.setItem('akmeemanaWorkV2',JSON.stringify(collectWork()))}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){try{localStorage.setItem('akmeemanaWorkV2',JSON.stringify(collectWork()))}catch(e){}}});
+window.addEventListener('error',e=>{console.warn('app error',e.message);
+ try{setStatus('⚠ පොඩි error එකක් ආවා, app එක වහන්නේ නැහැ. Work එක save වෙලා තියෙනවා.')}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{console.warn('app rejection',e.reason);e.preventDefault()});
+/* --- preview at 720p internally (export still 1080p) --- */
+function setPreviewSize(){if(!exporting){canvas.width=1280;canvas.height=720}}
+setPreviewSize();
+const _resSelPrev=$('resSel').onchange;
+$('resSel').onchange=e=>{if(exporting&&_resSelPrev)_resSelPrev(e);else{setPreviewSize();drawAt(playT)}};
+/* --- release old media / object URLs --- */
+function releaseMedia(list){(list||[]).forEach(m=>{try{
+ if(m.el&&m.el.tagName==='VIDEO'){m.el.pause();m.el.removeAttribute('src');m.el.load()}
+ if(m.url&&m.url.startsWith('blob:'))URL.revokeObjectURL(m.url);
+ if(m.thumb&&typeof m.thumb==='string'&&m.thumb.startsWith('blob:'))URL.revokeObjectURL(m.thumb);
+}catch(e){}})}
+function downscaleImage(img,maxPx){try{
+ const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+ if(!w||!h||Math.max(w,h)<=maxPx)return img;
+ const sc=maxPx/Math.max(w,h),c=document.createElement('canvas');
+ c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
+}catch(e){return img}}
+function smallThumb(el){try{
+ const w=el.naturalWidth||el.width||el.videoWidth,h=el.naturalHeight||el.height||el.videoHeight;
+ if(!w||!h)return null;const sc=Math.min(1,320/w),c=document.createElement('canvas');
+ c.width=Math.max(2,Math.round(w*sc));c.height=Math.max(2,Math.round(h*sc));
+ c.getContext('2d').drawImage(el,0,0,c.width,c.height);
+ return c.toDataURL('image/jpeg',.72);
+}catch(e){return null}}
+/* --- memory-light loading: downscaled images, metadata-only videos,
+       sequential with UI yields, per-file isolation --- */
+const _loadFilesPrev=loadFiles;
+loadFiles=async function(files){
+ if(!files||!files.length)return;
+ releaseMedia(images);releaseMedia(videos);releaseMedia(awardClip?[awardClip]:[]);
+ setStatus('Data load වෙනවා… (memory අඩුවෙන්)');
+ images=[];videos=[];awardClip=null;let music=false,other=0,failed=0;
+ let idx=0;
+ for(const f of files){idx++;
+  try{
+   const path=f.webkitRelativePath||f.name,lower=path.toLowerCase();
+   if(lower.endsWith('data.json')){try{project={...project,...JSON.parse(await f.text())}}catch(e){}continue}
+   if(f.type.startsWith('image/')||/\.(jpg|jpeg|png|webp)$/i.test(f.name)){
+    const url=URL.createObjectURL(f),img=new Image();img.decoding='async';img.src=url;
+    const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);setTimeout(()=>r(false),5000)});
+    if(ok){const small=downscaleImage(img,1280);
+     images.push({id:uid(),name:f.name,path,el:small,thumb:smallThumb(small),file:f});
+     if(small!==img){img.src=''}URL.revokeObjectURL(url);
+    }else{failed++;URL.revokeObjectURL(url)}
+    continue}
+   if(f.type.startsWith('video/')||/\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name)){
+    const url=URL.createObjectURL(f),v=document.createElement('video');
+    v.muted=true;v.playsInline=true;v.preload='metadata';v.loop=false;v.src=url;
+    const ok=await new Promise(r=>{v.onloadedmetadata=()=>r(isFinite(v.duration)&&v.videoWidth>0);
+     v.onerror=()=>r(false);setTimeout(()=>r(isFinite(v.duration)&&v.videoWidth>0),3500)});
+    const vw=v.videoWidth||0,vh=v.videoHeight||0,portrait=vh>vw&&vw>0;
+    const nameRot=/rotat(e|ed)?[-_ ]?(90|270|180)|sideways|පැත්තට/i.test(path)?90:0;
+    const item={id:uid(),name:f.name,path,el:v,url,file:f,duration:ok?v.duration:6,ok,
+     scene:sceneOf(path),vw,vh,portrait,autoRotate:nameRot||(portrait?90:0),thumb:null};
+    /* poster only, then release decoder: keep element but no preload */
+    if(ok){try{v.currentTime=Math.min(0.6,Math.max(0.1,v.duration/3));
+      await new Promise(r=>{v.onseeked=r;setTimeout(r,800)});
+      item.thumb=smallThumb(v)}catch(e){}}
+    v.preload='none';v.pause();
+    if(lower.includes('award'))awardClip=item;else videos.push(item);
+    continue}
+   if(f.type.startsWith('audio/')||/\.(mp3|wav|m4a|ogg)$/i.test(f.name)){
+    if(lower.includes('music')){const ma=$('musicAudio');
+     if(ma.src&&ma.src.startsWith('blob:'))URL.revokeObjectURL(ma.src);
+     ma.src=URL.createObjectURL(f);music=true}continue}
+   other++;
+  }catch(e){failed++;console.warn('file skipped',f&&f.name,e)}
+  if(idx%4===0)await yieldUI();
+ }
+ images.sort((a,b)=>a.name.localeCompare(b.name));
+ videos.sort((a,b)=>a.name.localeCompare(b.name));
+ const badList=videos.filter(v=>!v.ok),bad=badList.length;
+ const rotated=videos.filter(v=>v.autoRotate).length;
+ $('detect').innerHTML=`✅ Load වුණා!<br>🖼 රූප <b>${images.length}</b> · 🎞 Clips <b>${videos.length}</b>${rotated?` · 🔄 පැත්තට හැරිලා තිබුණු clips <b>${rotated}</b>ක් auto හරි අතට හරවනවා`:''}<br>🏆 Award video: <b>${awardClip?'ඇත':'නැත'}</b> · 📊 Charts <b>${project.charts?.length||0}</b> · 🎵 Music: ${music?'ඇත':'නැත'}${failed?`<br><span style="color:#fbbf24">⚠ Files ${failed}ක් skip කළා (අනිත් ඒවා හරි).</span>`:''}${bad?`<br><span style="color:#fbbf24">⚠ මේ clips ${bad} decode වෙන්නේ නැහැ (codec එක support නැහැ — .MOV/HEVC වෙන්න පුළුවන්): ${badList.slice(0,4).map(v=>esc(v.name)).join(', ')}${bad>4?'…':''}<br>ඒවා video එකට දාන්නේ නැහැ. පුළුවන් නම් MP4 (H.264) වලට convert කරලා දාන්න.</span>`:''}`;
+ dataLoaded=true;afterLoad();setPreviewSize();drawAt(playT);
+};
+/* bin: poster images only, never live <video> thumbnails */
+renderBin=function(){const bin=$('bin');if(!bin)return;bin.innerHTML='';
+ const add=(m,kind)=>{const d=document.createElement('div');d.className='binItem';
+  d.title='Timeline එකට add කරන්න click කරන්න';
+  d.innerHTML=(m.thumb?`<img src="${m.thumb}" loading="lazy">`:`<div style="height:64px;display:flex;align-items:center;justify-content:center;font-size:26px">${kind==='image'?'🖼':'🎞'}</div>`)+
+   `<div class="bn">${m.ok===false?'⚠ ':''}${esc(m.name)}</div>`;
+  d.onclick=()=>{pushUndo();const it=kind==='image'
+    ?mkItem('image',m.name,4.5,{mediaId:m.id,caption:''})
+    :mkItem('video',m.name,clamp(Math.min(6,m.duration||6),2,10),{mediaId:m.id,scene:m.scene||'daily',caption:''});
+   const selIdx=timeline.findIndex(x=>x.id===selectedId);
+   timeline.splice(selIdx>=0?selIdx+1:timeline.length,0,it);selectedId=it.id;
+   renderTimeline();renderProps();drawAt(playT);saveWork()};
+  bin.appendChild(d)};
+ images.forEach(m=>add(m,'image'));videos.forEach(m=>add(m,'video'));
+ if(awardClip)add(awardClip,'video');
+ if(!images.length&&!videos.length)bin.innerHTML='<p class="small">Media නැහැ. Data folder එක select කරන්න.</p>'};
+/* only current + next video keep decoder loaded; release the rest */
+function ensureVideoLoaded(m){if(m&&m.el&&m.url&&!m.el.src){m.el.src=m.url;m.el.preload='auto'}}
+function releaseVideo(m){if(m&&m.el&&m.el.src){try{m.el.pause();
+ m.el.removeAttribute('src');m.el.preload='none';m.el.load()}catch(e){}}}
+function manageVideoMemory(t){try{const cur=itemAt(t);if(!cur)return;
+ const keep=new Set();
+ for(let i=Math.max(0,cur.index-0);i<Math.min(timeline.length,cur.index+2);i++){
+  const m=mediaOf(timeline[i]);if(m&&m.el&&m.el.tagName==='VIDEO'){keep.add(m);ensureVideoLoaded(m)}}
+ [...videos,...(awardClip?[awardClip]:[])].forEach(m=>{if(!keep.has(m))releaseVideo(m)});
+}catch(e){}}
+const _syncVideoPrev=syncVideo;
+syncVideo=function(t){manageVideoMemory(t);try{_syncVideoPrev(t)}catch(e){console.warn(e)}};
+preloadNext=function(t){manageVideoMemory(t)};
+/* analysis: sequential, yields, cancellable, releases decoders after */
+let analysisCancel=false;
+const _analyseAllPrev=analyseAllMedia;
+analyseAllMedia=async function(onStage){
+ analysisCancel=false;
+ for(const im of images){try{analyseImage(im)}catch(e){}}
+ const all=[...videos,...(awardClip?[awardClip]:[])].filter(v=>v.ok!==false);
+ let i=0;
+ for(const v of all){i++;if(analysisCancel)break;
+  if(onStage)onStage(i,all.length,v.name);
+  try{ensureVideoLoaded(v);
+   await new Promise(r=>{if(v.el.readyState>=1)r();else{v.el.onloadedmetadata=r;setTimeout(r,2500)}});
+   await analyseClip(v);
+  }catch(e){v.shake=v.shake||0;console.warn('analyse skipped',v.name,e)}
+  releaseVideo(v);await yieldUI();
+ }
+ return all};
+/* export: adaptive bitrate, restore preview size, free chunks */
+const _exportPrev312=exportVideo;
+exportVideo=async function(auto=false){
+ if(exporting)return;
+ /* pause/release non-timeline videos before recording */
+ const used=new Set(timeline.map(it=>mediaOf(it)).filter(Boolean));
+ [...videos,...(awardClip?[awardClip]:[])].forEach(m=>{if(!used.has(m))releaseVideo(m)});
+ if(LOW_END){fxScale=Math.min(fxScale,.6)}
+ try{await _exportPrev312(auto)}
+ catch(e){console.warn(e);exporting=false;
+  try{$('exportModal').style.display='none'}catch(_){}
+  setStatus('⚠ Export එකේ ප්‍රශ්නයක් ආවා, app එක වහන්නේ නැහැ. ආයෙත් try කරන්න.')}
+ finally{setPreviewSize();drawAt(playT);saveWork()}};
+/* saveBlob: chunked slice reads (never whole file + base64 at once) */
+saveBlob=async function(blob,filename){
+ if(window.AndroidBridge&&(AndroidBridge.startSave||AndroidBridge.saveFileBase64)){
+  const b64=bytes=>{let bin='';const CH=0x8000;
+   for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return btoa(bin)};
+  if(AndroidBridge.startSave){
+   AndroidBridge.startSave(filename,blob.type||'video/webm');
+   const CH=131072;
+   for(let i=0;i<blob.size;i+=CH){
+    const buf=new Uint8Array(await blob.slice(i,i+CH).arrayBuffer());
+    AndroidBridge.appendChunk(b64(buf));await yieldUI()}
+   AndroidBridge.finishSave();
+  }else{
+   const buf=new Uint8Array(await blob.arrayBuffer());
+   AndroidBridge.saveFileBase64(filename,blob.type||'video/webm',b64(buf))}
+  return 'Downloads folder එක'}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download=filename;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'Downloads folder එක'};
+/* autosave more often + crash-restore notice */
+setInterval(()=>{try{localStorage.setItem('akmeemanaWorkV2',JSON.stringify(collectWork()))}catch(e){}},4000);
+if(crashRecovered)setTimeout(()=>setStatus('♻ App එක කලින් close වුණා වගේ. Save කරපු work එක තියෙනවා — data folder එක ආයෙත් select කරන්න.'),800);
 
 /* ---------- init ---------- */
 syncFxUI();markTemplate();renderBin();renderTimeline();renderProps();buildAutoScreen();
