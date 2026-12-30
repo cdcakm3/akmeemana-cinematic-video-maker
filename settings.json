@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.5",
-  "appVersion": "2.1.0",
-  "minAppVersion": "2.1.0",
-  "notesSi": "v2.1.0: video එක smooth හැදෙනවා — ලස්සන transitions (cross dissolve+zoom, blur dissolve, light leak, whip pan, mask wipe, zoom through), smooth camera movement, rotated clips auto හරි අතට හරවලා zoom/crop කරලා fix කරනවා, stabilise එකෙන් shake එක අඩු වෙනවා. Fixed විනාඩි 5ක් නැහැ — දාපු data එක අනුව හොඳම කොටස් trim කරලා natural length එකෙන් හොඳම video එක auto හැදෙනවා. Voice-over නැහැ.",
+  "settingsVersion": "2026.12.30.6",
+  "appVersion": "3.0.0",
+  "minAppVersion": "3.0.0",
+  "notesSi": "v3.0.0: TV programme quality cinematic motion graphics, text නැහැ, slides නැහැ (data+images විතරයි), rotated/upside-down clips auto fix, shake අයින් කරලා steadiest කොටස්, හරි crop, colour grade, lag නැති smooth export.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
