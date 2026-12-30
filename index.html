@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.1.0';
+const W=1920,H=1080,APP_VERSION='3.1.1';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -2096,17 +2096,41 @@ exportVideo=async function(auto=false){
   if(exportCancel)return;requestAnimationFrame(tick)};
  tick();await done};
 /* ---- update: visible notice + robust check on launch ---- */
+let updateHotSwapBusy=false;
+async function hotSwapToLatestApp(){
+ if(updateHotSwapBusy)return;updateHotSwapBusy=true;
+ showUpdateBanner('⬇ අලුත් version එක download වෙනවා… ඉන්න');
+ try{
+  saveWork();
+  const html=await(await fetchFirst(APP_HTML_URLS)).text();
+  const m=html.match(/APP_VERSION\s*=\s*'([^']+)'/);
+  if(!m||cmpVer3(m[1],APP_VERSION)<=0||html.length<10000)throw new Error('no newer app');
+  const work=JSON.stringify(collectWork()).replace(/</g,'\\u003c');
+  const inject='<script>window.__RESTORED_WORK__='+work+';<\/script>';
+  const out=html.includes('</head>')?html.replace('</head>',inject+'</head>'):inject+html;
+  sessionStorage.setItem('akmeemanaHotSwapTried',m[1]);
+  showUpdateBanner('✅ අලුත් version එක v'+m[1]+' load වෙනවා…');
+  // document.write keeps same origin/localStorage in Android WebView + Electron (blob navigation can fail there)
+  document.open();document.write(out);document.close();
+ }catch(e){console.warn(e);updateHotSwapBusy=false;
+  showUpdateBanner('⬆ අලුත් version එකක් තියෙනවා — update කරන්න මෙතැන ඔබන්න (internet බලන්න)');}}
 function showUpdateBanner(msg){let b=$('updateBanner');
  if(!b){b=document.createElement('div');b.id='updateBanner';
-  b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:90;background:linear-gradient(90deg,#b8912a,#ffd75a);'+
-   'color:#141003;font-weight:800;text-align:center;padding:12px;font-size:16px';
+  b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999;background:linear-gradient(90deg,#b8912a,#ffd75a);'+
+   'color:#141003;font-weight:800;text-align:center;padding:14px;font-size:17px;cursor:pointer';
+  b.title='Update කරන්න ඔබන්න';
+  b.onclick=hotSwapToLatestApp;
   document.body.appendChild(b)}
  b.textContent=msg}
 async function checkUpdateOnLaunch(){try{
  const res=await fetchFirst(SETTINGS_URLS);const s=await res.json();
  if(s.minAppVersion&&cmpVer3(s.minAppVersion,APP_VERSION)>0){
-  showUpdateBanner('⬆ අලුත් version එකක් තියෙනවා (v'+s.minAppVersion+'). App එක වහලා ආයෙත් open කරන්න — update එක auto එනවා. දැන් version එක v'+APP_VERSION);
-  $('updateBox').textContent='අලුත් version එක v'+s.minAppVersion+' තියෙනවා. App එක restart කරන්න.';
+  showUpdateBanner('⬆ අලුත් version එකක් තියෙනවා — update කරන්න මෙතැන ඔබන්න');
+  const ub=$('updateBox');if(ub)ub.textContent='අලුත් version එක v'+s.minAppVersion+' තියෙනවා. උඩ banner එක ඔබන්න.';
+  // auto-attempt once per version per session, loop-guarded
+  if(sessionStorage.getItem('akmeemanaHotSwapTried')!==String(s.minAppVersion)){
+   sessionStorage.setItem('akmeemanaHotSwapTried',String(s.minAppVersion));
+   setTimeout(hotSwapToLatestApp,600);}
  }else if(s.settingsVersion&&String(s.settingsVersion)!==
    String(localStorage.getItem('akmeemanaSettingsVersion')||'')){
   startUpdate()}

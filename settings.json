@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.7",
-  "appVersion": "3.1.0",
-  "minAppVersion": "3.1.0",
-  "notesSi": "v3.1.0: CapCut-style transitions, filters, animations, motion graphics, keyframes සහ cinematic speed ramping (slow-mo → fast → slow). Text නැහැ, voice-over නැහැ, slides නැහැ.",
+  "settingsVersion": "2026.12.30.8",
+  "appVersion": "3.1.1",
+  "minAppVersion": "3.1.1",
+  "notesSi": "v3.1.1: update banner එක ඔබපු ගමන් අලුත් version එක auto එනවා. CapCut transitions/filters/animations/keyframes/speed ramping. Text නැහැ, voice-over නැහැ, slides නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
