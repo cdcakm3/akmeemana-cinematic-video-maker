@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>අක්මීමන සිනමාත්මක වීඩියෝ නිර්මාපකය</title>
+<style>
+:root{--navy:#04102a;--panel:#0b2450;--gold:#d4af37;--gold2:#ffd75a;--ink:#eef3ff;--muted:#b9c7e6;--line:#294a86}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans Sinhala",system-ui,sans-serif;background:radial-gradient(1000px 600px at 20% 0,#173a78,#04102a);color:var(--ink)}
+header{padding:20px 26px;border-bottom:3px solid var(--gold);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{margin:0;color:var(--gold2);font-size:28px}h2{color:var(--gold2);font-size:19px;margin:4px 0 12px}
+main{display:grid;grid-template-columns:390px 1fr;gap:18px;padding:18px}@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:rgba(11,36,80,.9);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+button,.filebtn{background:var(--gold);color:#071836;border:0;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer;font-family:inherit;text-align:center;display:inline-block}
+button.secondary,.filebtn.secondary{background:#173a78;color:var(--ink);border:1px solid var(--line)}
+input,select{width:100%;background:#071836;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font-family:inherit}
+label{display:block;color:var(--muted);font-size:14px;margin:10px 0 5px}.small{color:var(--muted);font-size:14px;line-height:1.6}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.check{display:flex;gap:8px;align-items:center;color:var(--ink);margin:8px 0}.check input{width:auto}
+canvas{width:100%;aspect-ratio:16/9;background:#000;border:2px solid var(--gold);border-radius:14px}
+progress{width:100%;height:18px}.pill{border:1px solid var(--gold);color:var(--gold2);border-radius:999px;padding:5px 12px}
+.warn{background:#3a2b05;border:1px solid var(--gold);border-radius:12px;padding:12px}.list{max-height:180px;overflow:auto;font-size:13px;color:var(--muted);line-height:1.6}
+</style></head><body>
+<header><div><h1>අක්මීමන සිනමාත්මක වීඩියෝ නිර්මාපකය</h1><div class="small">ෆෝල්ඩරය තෝරන්න · දත්ත ස්වයංක්‍රීයව කියවයි · සිනමාත්මක වීඩියෝව සාදයි</div></div><div class="row" style="align-items:center"><span class="pill" id="versionPill">Version 1.4.0</span><button id="updateBtn" style="width:auto">⬆ Update</button><span class="pill" id="totalPill">මුළු කාලය: —</span></div></header>
+<main>
+<section>
+<div class="card warn"><strong>වැදගත් නීතිය</strong><div class="small">නිලධාරීන්ගේ සංඛ්‍යාව වීඩියෝවේ කිසිම තැනක සංඛ්‍යාත්මකව දක්වන්නේ නැත. හඬ කැවීම පසුව එක් කළ හැකිය.</div></div>
+<div class="card"><h2>1. දත්ත ෆෝල්ඩරය තෝරන්න</h2>
+<p class="small">මෙම යෙදුම සමඟ ඇති <b>data</b> ෆෝල්ඩරය තෝරන්න. එහි ඇති රූප, වීඩියෝ කොටස්, සම්මාන වීඩියෝව, data.json, හඬ සහ සංගීතය ස්වයංක්‍රීයව හඳුනා ගනී.</p>
+<label class="filebtn" style="width:100%">📁 දත්ත ෆෝල්ඩරය තෝරන්න<input id="folderInput" type="file" webkitdirectory directory multiple hidden></label>
+<div class="row" style="margin-top:10px"><button class="secondary" id="demoBtn">නියැදි දත්තවලින් පෙරදසුන</button></div>
+<p class="small" id="detectStatus">තවම ෆෝල්ඩරයක් තෝරා නැත.</p><div class="list" id="fileList"></div></div>
+
+<div class="card" id="clipManagerCard"><h2>වීඩියෝ කොටස් සකස් කරන්න</h2>
+<p class="small">කොටස්වල ශබ්දය ස්වයංක්‍රීයව නිහඬ වේ. හඬ කැවීම සහ සංගීතය පමණක් ඇසේ. එක් එක් කොටසට ගැළපෙන තැන, trim ආරම්භය, කාලය සහ crop ආකාරය තෝරන්න.</p>
+<button class="secondary" id="autoArrangeBtn" style="width:100%">ගැළපෙන තැන්වලට ස්වයංක්‍රීයව arrange කරන්න</button>
+<div id="clipList" style="margin-top:12px"></div></div>
+<div class="card"><h2>App Update</h2>
+<p class="small">video එක හරියට හැදුණේ නැත්නම්, නැත්නම් අලුත් features ඕනේ නම් Update ඔබන්න. update වෙන්න කලින් ඔබේ වැඩ auto-save වෙනවා. clips වල trim, crop, arrange settings නැති වෙන්නේ නැහැ.</p>
+<button id="updateBtn2" style="width:100%">⬆ Update check කරන්න</button>
+<div id="updateBox" class="small" style="margin-top:10px"></div>
+<label class="filebtn secondary" style="width:100%;margin-top:10px">Download කරපු අලුත් app file එක select කරලා auto-update කරන්න<input id="updateFileInput" type="file" accept=".html,text/html" hidden></label>
+<div class="row" style="margin-top:10px"><button class="secondary" id="backupBtn">වැඩ backup එක download කරන්න</button>
+<label class="filebtn secondary">වැඩ backup එක restore කරන්න<input id="restoreInput" type="file" accept="application/json" hidden></label></div>
+<p class="small" id="saveStatus">වැඩ auto-save වෙනවා.</p></div>
+<div class="card"><h2>2. සිනමාත්මක ප්‍රයෝග</h2>
+<label class="check"><input type="checkbox" id="fx3d" checked> ත්‍රිමාණ ආරම්භය — රූප අතරින් කැමරාව ගමන් කිරීම</label>
+<label class="check"><input type="checkbox" id="fxStars" checked> තරු දිලිසීම්</label>
+<label class="check"><input type="checkbox" id="fxRays" checked> ආලෝක කිරණ</label>
+<label class="check"><input type="checkbox" id="fxLaser" checked> ලේසර් රේඛා</label>
+<label class="check"><input type="checkbox" id="fxShine" checked> දිලිසෙන ආලෝක ගමන</label>
+<label class="check"><input type="checkbox" id="fxCamera" checked> කැමරා චලනය සහ නාභිගත කිරීම</label>
+<label class="check"><input type="checkbox" id="fitFive" checked> මුළු වීඩියෝව විනාඩි 5කට පමණ ගළපන්න</label>
+<label>ප්‍රයෝග වේගය</label><input id="fxSpeed" type="range" min="0.5" max="1.8" step="0.05" value="1">
+<label>ආරම්භක දර්ශනයේ කාලය (තත්පර)</label><input id="introDur" type="number" min="6" max="40" value="18">
+<label>එක් ප්‍රගති ප්‍රස්තාරයක කාලය (තත්පර)</label><input id="chartDur" type="number" min="4" max="20" value="9">
+<label>වීඩියෝ ප්‍රමාණය</label><select id="resSel"><option value="3840x2160">3840 × 2160 (4K - projector)</option><option value="1920x1080" selected>1920 × 1080 (Full HD)</option><option value="1280x720">1280 × 720</option></select>
+</div>
+
+<div class="card"><h2>3. හඬ කැවීම සහ සංගීතය</h2>
+<p class="small">ෆෝල්ඩරයේ නමේ voice ඇති ගොනුව හඬ කැවීම ලෙසත්, music ඇති ගොනුව සංගීතය ලෙසත් ගනී. නැත්නම් මෙතැනින් තෝරන්න.</p>
+<label>හඬ කැවීම</label><input id="voiceInput" type="file" accept="audio/*">
+<label>පසුබිම් සංගීතය</label><input id="musicInput" type="file" accept="audio/*">
+<label>සංගීත ශබ්ද මට්ටම</label><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.22">
+<audio id="voiceAudio" preload="auto"></audio><audio id="musicAudio" preload="auto" loop></audio></div>
+</section>
+
+<section><div class="card" style="position:sticky;top:14px">
+<h2>පෙරදසුන</h2><canvas id="canvas" width="1920" height="1080"></canvas>
+<div class="row" style="margin-top:12px"><button id="playBtn">▶ පෙරදසුන වාදනය කරන්න</button><button class="secondary" id="stopBtn">■ නවත්වන්න</button></div>
+<p class="small" id="status">ෆෝල්ඩරය තෝරන්න, නැත්නම් නියැදි දත්තවලින් පෙරදසුන බලන්න.</p><progress id="progress" value="0" max="100"></progress>
+<h2 style="margin-top:18px">අවසාන වීඩියෝව සාදන්න</h2>
+<p class="small">නිර්යාත කිරීම තත්‍ය කාලීනව සිදු වේ. විනාඩි 5ක වීඩියෝවකට විනාඩි 5ක් පමණ ගත වේ. නිර්යාත වන අතර පිටුව වසා දමන්න එපා. ගොනුව WebM ආකෘතියෙන් බාගත වේ; පසුව MP4 බවට පත් කළ හැකිය.</p>
+<button id="exportBtn">🎬 සිනමාත්මක වීඩියෝව නිර්යාත කරන්න</button>
+<div class="small" style="margin-top:12px">අනුපිළිවෙළ: ත්‍රිමාණ ආරම්භය → මාතෘකාව → දෛනික වැඩ → ඇනිමේෂන් ප්‍රගති ප්‍රස්තාර → විශේෂ වැඩසටහන් → සම්මාන මොහොත → ඔබ නිසායි ප්‍රණාමය</div>
+</div></section></main>
+
+<script>
+const $=id=>document.getElementById(id), canvas=$('canvas'), ctx=canvas.getContext('2d');
+const W=1920,H=1080;
+let project={title:'අපේ ගමන… අපේ කැපවීම… අපේ ජයග්‍රහණය!',subtitle:'අක්මීමන ප්‍රාදේශීය ලේකම් කාර්යාලය',award:'2025/26 ජාතික ඵලදායිතා සම්මාන උළෙල — දෙවැනි ස්ථානය',closing:'ඔබ නිසායි — ඔබ සැමට අපේ ප්‍රණාමය!',
+charts:[
+{type:'bar',title:'ආදායම් එකතු කිරීමේ ප්‍රගතිය',unit:'රුපියල් මිලියන',labels:['2023','2024','2025'],values:[21.17,19.58,28.44],highlight:'+45.26%'},
+{type:'bar',title:'සංවර්ධන ව්‍යාපෘති සංඛ්‍යාව',unit:'ව්‍යාපෘති',labels:['2023','2024','2025'],values:[7,92,205],highlight:'2025 දී ව්‍යාපෘති 205ක්'},
+{type:'pie',title:'සේවාලාභී ප්‍රතිචාර',labels:['සෑහීමකට පත්','සාමාන්‍ය','අසතුටු'],values:[592,53,1],highlight:'විශ්වාසය ශක්තිමත් විය'},
+{type:'progress',title:'විගණන අනුකූලතාව',unit:'%',labels:['විගණන අනුකූලතාව'],values:[100],max:100,highlight:'100%'},
+{type:'progress',title:'ඩිජිටල් සේවා සහ ග්‍රාමීය වැඩසටහන්',unit:'',labels:['කියුආර් සේවා','ග්‍රාමීය කමිටු වැඩසටහන්'],values:[40,1046],max:1046,highlight:'ජනතාවට සේවය සමීප විය'}],
+captions:{daily:'කාර්යාලය තුළත්, ක්ෂේත්‍රය තුළත් — ඔබගේ කැපවීම',progress:'අපේ සාමූහික ප්‍රගතිය',projects:'ජනතාව වෙනුවෙන් අපේ විශේෂ වැඩසටහන්',award:'ජයග්‍රහණයේ මොහොත'}};
+let images=[],clips=[],awardClip=null,playing=false,raf=null,startAt=0,recorder=null,chunks=[],currentItem=null;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}, easeOut=t=>1-Math.pow(1-clamp(t,0,1),3);
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function demoImage(i,label){const c=document.createElement('canvas');c.width=1280;c.height=720;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,1280,720);gr.addColorStop(0,['#0b2450','#123a2a','#3a2405','#2a0b3a'][i%4]);gr.addColorStop(1,'#d4af37');g.fillStyle=gr;g.fillRect(0,0,1280,720);g.strokeStyle='#ffd75a';g.lineWidth=8;g.strokeRect(36,36,1208,648);g.fillStyle='#fff';g.textAlign='center';g.font='700 64px "Noto Sans Sinhala",sans-serif';g.fillText(label,640,380);return c}
+function useDemo(){images=['අපේ ජයග්‍රහණය','අපේ කණ්ඩායම','මහජන සේවය','ක්ෂේත්‍ර වැඩ','ඩිජිටල් සේවා','ග්‍රාමීය සංවර්ධනය','විශේෂ ව්‍යාපෘති','අපේ අනාගතය'].map((x,i)=>({name:x,el:demoImage(i,x)}));clips=[];awardClip=null;$('detectStatus').textContent='නියැදි රූප 8ක් භාවිතා කරයි. සැබෑ දත්ත සඳහා data ෆෝල්ඩරය තෝරන්න.';$('fileList').innerHTML='';updateTotal();drawIdle()}
+async function loadFolder(files){
+ images=[];clips=[];awardClip=null;const names=[];
+ for(const f of files){const path=f.webkitRelativePath||f.name;names.push(path);const lower=path.toLowerCase();
+  if(lower.endsWith('data.json')){try{const data=JSON.parse(await f.text());project={...project,...data}}catch(e){console.warn(e)}continue}
+  if(f.type.startsWith('image/')||/\.(jpg|jpeg|png|webp)$/i.test(f.name)){const url=URL.createObjectURL(f);const img=new Image();img.src=url;await new Promise(r=>{img.onload=r;img.onerror=r});images.push({name:f.name,path,el:img,url})}
+  else if(f.type.startsWith('video/')||/\.(mp4|webm|mov|mkv)$/i.test(f.name)){const url=URL.createObjectURL(f);const v=document.createElement('video');v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r;setTimeout(r,2500)});const item={name:f.name,path,el:v,url,duration:v.duration||6,scene:'daily',trimStart:0,useDuration:Math.min(6,v.duration||6),crop:'fill-center',enabled:true};if(lower.includes('award'))awardClip=item;else clips.push(item)}
+  else if(f.type.startsWith('audio/')||/\.(mp3|wav|m4a|ogg)$/i.test(f.name)){if(lower.includes('voice'))$('voiceAudio').src=URL.createObjectURL(f);else if(lower.includes('music'))$('musicAudio').src=URL.createObjectURL(f)}
+ }
+ images.sort((a,b)=>a.name.localeCompare(b.name));clips.sort((a,b)=>a.name.localeCompare(b.name));
+ $('detectStatus').textContent=`රූප ${images.length}ක් · දෛනික වීඩියෝ කොටස් ${clips.length}ක් · සම්මාන වීඩියෝව ${awardClip?'ඇත':'නැත'} · ප්‍රස්තාර ${project.charts?.length||0}ක්`;
+ $('fileList').innerHTML=names.map(esc).join('<br>');renderClipManager();restoreSavedWork();updateTotal();drawIdle();
+}
+$('folderInput').addEventListener('change',e=>loadFolder([...e.target.files]));
+$('demoBtn').onclick=useDemo;
+function bindAudio(input,audio){$(input).addEventListener('change',e=>{if(e.target.files[0])$(audio).src=URL.createObjectURL(e.target.files[0])})}
+bindAudio('voiceInput','voiceAudio');bindAudio('musicInput','musicAudio');$('musicAudio').volume=.22;
+$('musicVol').oninput=e=>$('musicAudio').volume=Number(e.target.value);
+$('resSel').onchange=e=>{const [w,h]=e.target.value.split('x').map(Number);canvas.width=w;canvas.height=h;drawIdle()};
+['introDur','chartDur','fitFive'].forEach(id=>$(id).addEventListener('change',updateTotal));
+
+function buildTimeline(){
+ const list=[];const introDur=Number($('introDur').value||18),chartDur=Number($('chartDur').value||9);
+ if($('fx3d').checked)list.push({kind:'intro',duration:introDur,name:'ත්‍රිමාණ සිනමාත්මක ආරම්භය'});
+ list.push({kind:'title',duration:7,name:'මාතෘකාව',image:images[0]});
+ if(clips.length){const order={opening:0,daily:1,field:2,meeting:3,digital:4,projects:5};const caps={opening:'අපේ දවස ආරම්භ වන ආකාරය',daily:project.captions?.daily,field:'ක්ෂේත්‍රයේ අපේ සේවය',meeting:'එකට සැලසුම් කරමු, එකට වැඩ කරමු',digital:'තාක්ෂණය සමඟ කාර්යක්ෂම සේවයක්',projects:project.captions?.projects};[...clips].filter(c=>c.enabled!==false).sort((a,b)=>(order[a.scene]??1)-(order[b.scene]??1)).forEach(c=>list.push({kind:'video',duration:clamp(c.useDuration||c.duration,2,10),name:c.name,clip:c,caption:caps[c.scene]||project.captions?.daily}))}
+ else images.slice(2,10).forEach(im=>list.push({kind:'image',duration:4.5,name:im.name,image:im,caption:project.captions?.daily}));
+ (project.charts||[]).forEach(ch=>list.push({kind:'chart',duration:chartDur,name:ch.title,chart:ch,caption:project.captions?.progress}));
+ const projectImgs=images.filter(x=>/project|kirana|pasalai|abhigaha|nugaduwa|environment|children/i.test(x.name));
+ (projectImgs.length?projectImgs:images.slice(-6)).slice(0,7).forEach(im=>list.push({kind:'image',duration:4.5,name:im.name,image:im,caption:project.captions?.projects}));
+ if(awardClip)list.push({kind:'video',duration:awardClip.duration||14,name:'සම්මාන මොහොත',clip:awardClip,caption:project.captions?.award});
+ else if(images[1])list.push({kind:'image',duration:7,name:'සම්මාන මොහොත',image:images[1],caption:project.award});
+ list.push({kind:'closing',duration:9,name:'ප්‍රණාමය',image:images[images.length-1]});
+ if($('fitFive').checked){const total=list.reduce((a,x)=>a+x.duration,0);const scale=300/total;list.forEach(x=>x.duration*=scale)}
+ return list;
+}
+function updateTotal(){const list=buildTimeline();const t=list.reduce((a,x)=>a+x.duration,0);$('totalPill').textContent=`මුළු කාලය: විනාඩි ${Math.floor(t/60)} තත්පර ${Math.round(t%60)} · දර්ශන ${list.length}ක්`}
+function begin(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.fillStyle='#020817';ctx.fillRect(0,0,W,H)}
+function wrap(text,x,y,maxW,lh){const words=String(text||'').split(/\s+/);let line='',yy=y;for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,yy);line=w;yy+=lh}else line=test}if(line)ctx.fillText(line,x,yy);return yy}
+function drawCover(el,zoom=1,panX=0,panY=0){if(!el)return;const w=el.videoWidth||el.naturalWidth||el.width||1280,h=el.videoHeight||el.naturalHeight||el.height||720;const s=Math.max(W/w,H/h)*zoom,dw=w*s,dh=h*s;ctx.drawImage(el,(W-dw)/2+panX,(H-dh)/2+panY,dw,dh)}
+function gradientBg(){const g=ctx.createRadialGradient(960,430,80,960,540,1100);g.addColorStop(0,'#173a78');g.addColorStop(.55,'#0b2450');g.addColorStop(1,'#020817');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function stars(t,amount=130){if(!$('fxStars').checked)return;for(let i=0;i<amount;i++){const x=(i*337.7)%W,y=(i*191.3)%H;const tw=.35+.65*Math.abs(Math.sin(t*2+i));ctx.save();ctx.globalAlpha=tw;ctx.fillStyle=i%7?'#fff':'#ffd75a';ctx.beginPath();ctx.arc(x,y,i%11?1.6:3,0,7);ctx.fill();if(i%17===0){ctx.strokeStyle='rgba(255,215,90,.8)';ctx.beginPath();ctx.moveTo(x-14,y);ctx.lineTo(x+14,y);ctx.moveTo(x,y-14);ctx.lineTo(x,y+14);ctx.stroke()}ctx.restore()}}
+function rays(t){if(!$('fxRays').checked)return;ctx.save();ctx.translate(960,540);ctx.rotate(t*.025);for(let i=0;i<18;i++){ctx.rotate(Math.PI/9);const g=ctx.createLinearGradient(0,0,1050,0);g.addColorStop(0,'rgba(255,215,90,.16)');g.addColorStop(1,'rgba(255,215,90,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(1050,-28);ctx.lineTo(1050,28);ctx.closePath();ctx.fill()}ctx.restore()}
+function lasers(t){if(!$('fxLaser').checked)return;ctx.save();for(let i=0;i<5;i++){const y=150+i*190+Math.sin(t*1.7+i)*45;ctx.strokeStyle=i%2?'rgba(80,200,255,.55)':'rgba(255,215,90,.65)';ctx.lineWidth=2;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(-80,y);ctx.lineTo(W+80,y-180+Math.cos(t+i)*70);ctx.stroke()}ctx.restore()}
+function shine(t){if(!$('fxShine').checked)return;const p=((t*.16)%1.4)-.2;const x=p*(W+700)-350;const g=ctx.createLinearGradient(x,0,x+360,H);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.20)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function caption(text){if(!text)return;ctx.fillStyle='rgba(2,8,23,.78)';ctx.fillRect(0,918,W,162);ctx.fillStyle='#d4af37';ctx.fillRect(0,918,W,5);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='700 47px "Noto Sans Sinhala",sans-serif';wrap(text,960,995,1680,58)}
+function letterbox(){ctx.fillStyle='#000';ctx.fillRect(0,0,W,46);ctx.fillRect(0,H-46,W,46)}
+function effects(t){rays(t);stars(t);lasers(t);shine(t);letterbox()}
+function drawTitle(item,t,local,closing=false){
+ if(item.image){drawCover(item.image,1.06+local*.008,Math.sin(local*.4)*18,0);ctx.fillStyle='rgba(2,8,23,.58)';ctx.fillRect(0,0,W,H)}else gradientBg();
+ ctx.strokeStyle='#d4af37';ctx.lineWidth=3;ctx.strokeRect(64,64,W-128,H-128);
+ ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='800 80px "Noto Sans Sinhala",sans-serif';
+ wrap(closing?project.closing:project.title,960,400,1500,102);
+ ctx.fillStyle='#fff';ctx.font='600 43px "Noto Sans Sinhala",sans-serif';
+ wrap(closing?'දෙවැනි ස්ථානය අවසානය නොවේ — ඉදිරි ගමනේ ආරම්භයයි':project.award,960,650,1450,58);
+ ctx.fillStyle='#b9c7e6';ctx.font='500 38px "Noto Sans Sinhala",sans-serif';ctx.fillText(project.subtitle,960,850);
+ effects(t);
+}
+function drawIntro(item,t,local){
+ gradientBg();rays(t);stars(t,190);
+ const pool=(images.length?images:[{el:demoImage(0,'අපේ ගමන')}]).slice(0,16);
+ const speed=Number($('fxSpeed').value||1),camZ=local*360*speed,spacing=460,totalZ=pool.length*spacing;
+ const planes=pool.map((im,i)=>{let z=i*spacing+520-camZ;z=((z%totalZ)+totalZ)%totalZ;return{im,z,i}}).sort((a,b)=>b.z-a.z);
+ for(const p of planes){
+   if(p.z<90)continue;const scale=620/p.z;const side=p.i%2?1:-1;const x=960+side*(360+((p.i*97)%260))*scale*.72+Math.sin(t*.7+p.i)*18;
+   const y=540+((p.i%3)-1)*190*scale*.72;const w=760*scale,h=428*scale;const alpha=clamp((p.z-90)/260,0,1)*clamp(1.25-p.z/totalZ,0,1);
+   ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor='rgba(255,215,90,.75)';ctx.shadowBlur=34*scale;
+   ctx.fillStyle='#071836';ctx.fillRect(x-w/2-8,y-h/2-8,w+16,h+16);
+   if(p.im.el)ctx.drawImage(p.im.el,x-w/2,y-h/2,w,h);
+   ctx.strokeStyle='#ffd75a';ctx.lineWidth=Math.max(1,4*scale);ctx.strokeRect(x-w/2,y-h/2,w,h);ctx.restore();
+ }
+ lasers(t);shine(t);
+ const reveal=ease((local/item.duration-.62)/.3);
+ if(reveal>0){ctx.save();ctx.globalAlpha=reveal;ctx.fillStyle='rgba(2,8,23,.45)';ctx.fillRect(0,300,W,430);ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='800 84px "Noto Sans Sinhala",sans-serif';wrap(project.title,960,455,1500,104);ctx.fillStyle='#fff';ctx.font='600 42px "Noto Sans Sinhala",sans-serif';ctx.fillText(project.subtitle,960,660);ctx.restore()}
+ letterbox();
+}
+function chartCamera(p,focusPoints){
+ if(!$('fxCamera').checked)return;
+ const n=focusPoints.length;const pos=clamp(p,0,1)*(n-1);const i=Math.min(n-2,Math.floor(pos));const f=ease(pos-i);
+ const x=lerp(focusPoints[i][0],focusPoints[i+1]?.[0]??focusPoints[i][0],f);
+ const y=lerp(focusPoints[i][1],focusPoints[i+1]?.[1]??focusPoints[i][1],f);
+ const zoom=1.12+.22*Math.sin(clamp(p,0,1)*Math.PI);
+ ctx.translate(W/2,H/2);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
+}
+function drawChart(item,t,local){
+ gradientBg();const ch=item.chart,p=easeOut(local/(item.duration*.72)),speed=Number($('fxSpeed').value||1);
+ ctx.save();
+ const labels=ch.labels||[],values=ch.values||[],max=ch.max||Math.max(...values,1);
+ let focus=[[960,540]];
+ if(ch.type==='bar')focus=labels.map((_,i)=>[520+i*(880/Math.max(1,labels.length-1||1)),620]);
+ if(ch.type==='pie')focus=[[760,570],[1250,500],[960,540]];
+ if(ch.type==='progress')focus=labels.map((_,i)=>[960,470+i*170]);
+ chartCamera(clamp(local/item.duration,0,1),focus);
+ ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='800 64px "Noto Sans Sinhala",sans-serif';wrap(ch.title,960,150,1500,78);
+ if(ch.type==='bar'){
+   const base=850,chartH=520,slot=980/labels.length,bw=Math.min(190,slot*.55),startX=960-490+slot/2;
+   ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(430,base);ctx.lineTo(1490,base);ctx.stroke();
+   values.forEach((v,i)=>{const delay=i*.13;const bp=easeOut((p-delay)/(1-delay));const h=chartH*(v/max)*bp;const x=startX+i*slot;
+     const g=ctx.createLinearGradient(0,base-h,0,base);g.addColorStop(0,'#ffd75a');g.addColorStop(1,'#8a6508');ctx.fillStyle=g;ctx.shadowColor='rgba(255,215,90,.65)';ctx.shadowBlur=24;
+     ctx.fillRect(x-bw/2,base-h,bw,h);ctx.shadowBlur=0;
+     ctx.fillStyle='#fff';ctx.font='800 42px "Noto Sans Sinhala",sans-serif';ctx.fillText((v*bp).toLocaleString('en-US',{maximumFractionDigits:2}),x,base-h-24);
+     ctx.fillStyle='#b9c7e6';ctx.font='600 36px "Noto Sans Sinhala",sans-serif';ctx.fillText(labels[i],x,base+58);});
+ }else if(ch.type==='pie'){
+   const total=values.reduce((a,b)=>a+b,0),colors=['#35d07f','#ffd75a','#ff5964','#4db6ff'];let ang=-Math.PI/2;
+   values.forEach((v,i)=>{const sweep=(v/total)*Math.PI*2*p;ctx.beginPath();ctx.moveTo(760,570);ctx.arc(760,570,285,ang,ang+sweep);ctx.closePath();ctx.fillStyle=colors[i%4];ctx.shadowColor=colors[i%4];ctx.shadowBlur=24;ctx.fill();ang+=sweep});
+   ctx.shadowBlur=0;ctx.beginPath();ctx.arc(760,570,132,0,7);ctx.fillStyle='#071836';ctx.fill();
+   ctx.fillStyle='#fff';ctx.font='800 44px "Noto Sans Sinhala",sans-serif';ctx.fillText(Math.round(values[0]/total*100*p)+'%',760,585);
+   labels.forEach((lab,i)=>{const y=430+i*105;ctx.fillStyle=colors[i%4];ctx.fillRect(1160,y-34,42,42);ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='600 40px "Noto Sans Sinhala",sans-serif';ctx.fillText(`${lab} — ${Math.round(values[i]*p)}`,1225,y);ctx.textAlign='center'});
+ }else{
+   values.forEach((v,i)=>{const y=455+i*180;const bp=easeOut(p-i*.12);const pct=clamp(v/max,0,1)*bp;
+     ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='700 42px "Noto Sans Sinhala",sans-serif';ctx.fillText(labels[i],360,y-42);ctx.textAlign='center';
+     ctx.fillStyle='rgba(255,255,255,.14)';roundRect(360,y,1200,58,29);ctx.fill();
+     const g=ctx.createLinearGradient(360,0,1560,0);g.addColorStop(0,'#35d07f');g.addColorStop(.65,'#ffd75a');g.addColorStop(1,'#fff2a8');ctx.fillStyle=g;ctx.shadowColor='rgba(255,215,90,.8)';ctx.shadowBlur=26;
+     roundRect(360,y,1200*pct,58,29);ctx.fill();ctx.shadowBlur=0;
+     ctx.fillStyle='#071836';ctx.font='800 36px "Noto Sans Sinhala",sans-serif';ctx.fillText(Math.round(v*bp).toLocaleString('en-US')+(ch.unit||''),960,y+43);});
+ }
+ if(ch.highlight){ctx.save();ctx.globalAlpha=ease((local/item.duration-.45)/.25);ctx.fillStyle='#ffd75a';ctx.font='800 58px "Noto Sans Sinhala",sans-serif';ctx.fillText(ch.highlight,960,985);ctx.restore()}
+ ctx.restore();effects(t);caption(item.caption);
+}
+function roundRect(x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawMedia(item,t,local){
+ const p=local/item.duration;const cam=$('fxCamera').checked;
+ const zoom=cam?1.04+p*.10:1.02,panX=cam?Math.sin(p*Math.PI)*34:0,panY=cam?-p*18:0;
+ if(item.kind==='video'&&item.clip?.el){const el=item.clip.el,crop=item.clip.crop||'fill-center';
+   if(crop==='fit-blur'){ctx.save();ctx.filter='blur(28px) brightness(.55)';drawCover(el,1.15,0,0);ctx.restore();const w=el.videoWidth||1280,h=el.videoHeight||720;const sc=Math.min(W/w,H/h);ctx.drawImage(el,(W-w*sc)/2,(H-h*sc)/2,w*sc,h*sc)}
+   else{let fx=panX,fy=panY;if(crop==='fill-left')fx+=260;if(crop==='fill-right')fx-=260;if(crop==='fill-top')fy+=150;if(crop==='fill-bottom')fy-=150;drawCover(el,zoom,fx,fy)}}
+ else if(item.image?.el)drawCover(item.image.el,zoom,panX,panY);
+ else gradientBg();
+ const vg=ctx.createRadialGradient(960,540,420,960,540,1150);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.48)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+ effects(t);caption(item.caption);
+}
+function drawItem(item,t,local){
+ begin();const fade=Math.min(1,local/.45,(item.duration-local)/.45);ctx.save();ctx.globalAlpha=clamp(fade,0,1);
+ if(item.kind==='intro')drawIntro(item,t,local);
+ else if(item.kind==='title')drawTitle(item,t,local,false);
+ else if(item.kind==='closing')drawTitle(item,t,local,true);
+ else if(item.kind==='chart')drawChart(item,t,local);
+ else drawMedia(item,t,local);
+ ctx.restore();
+}
+function drawIdle(){begin();drawTitle({image:images[0]},0,0,false)}
+async function playSequence(exporting=false){
+ const list=buildTimeline();if(!list.length)return;
+ playing=true;startAt=performance.now();currentItem=null;
+ const totalDur=list.reduce((a,x)=>a+x.duration,0);
+ for(const a of [$('voiceAudio'),$('musicAudio')])if(a.src){a.currentTime=0;a.volume=a.id==='musicAudio'?Number($('musicVol').value):1;a.play().catch(()=>{})}
+ function frame(now){
+  if(!playing)return;const t=(now-startAt)/1000;$('progress').value=clamp(t/totalDur*100,0,100);
+  let acc=0,item=null,local=0;for(const x of list){if(t<acc+x.duration){item=x;local=t-acc;break}acc+=x.duration}
+  if(!item){stopPlayback();$('status').textContent='වාදනය අවසන්.';if(exporting&&recorder&&recorder.state!=='inactive')recorder.stop();return}
+  if(item!==currentItem){if(currentItem?.kind==='video')currentItem.clip.el.pause();currentItem=item;if(item.kind==='video'){item.clip.el.currentTime=item.clip.trimStart||0;item.clip.el.play().catch(()=>{})}$('status').textContent='දැන්: '+item.name}
+  drawItem(item,t,local);raf=requestAnimationFrame(frame);
+ }
+ raf=requestAnimationFrame(frame);
+}
+function stopPlayback(){playing=false;if(raf)cancelAnimationFrame(raf);clips.forEach(c=>c.el.pause());if(awardClip)awardClip.el.pause();for(const a of [$('voiceAudio'),$('musicAudio')])a.pause()}
+$('playBtn').onclick=()=>playSequence(false);
+$('stopBtn').onclick=()=>{stopPlayback();$('status').textContent='නැවැත්වුවා.'};
+$('exportBtn').onclick=async()=>{
+ if(!confirm('සිනමාත්මක වීඩියෝව දැන් නිර්යාත කරන්නද? මෙය තත්‍ය කාලීනව සිදු වේ.'))return;
+ const stream=canvas.captureStream(30);let audioCtx=null;
+ try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();const dest=audioCtx.createMediaStreamDestination();
+  for(const id of ['voiceAudio','musicAudio']){const a=$(id);if(a.src){const src=audioCtx.createMediaElementSource(a);const gain=audioCtx.createGain();gain.gain.value=id==='musicAudio'?Number($('musicVol').value):1;src.connect(gain);gain.connect(dest);gain.connect(audioCtx.destination)}}
+  dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));}catch(e){console.warn(e)}
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+ if(!mime){alert('මෙම බ්‍රවුසරය වීඩියෝ නිර්යාත කිරීමට සහාය නොදක්වයි. Edge හෝ Chrome භාවිතා කරන්න.');return}
+ chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:28000000});
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='akmeemana-cinematic-video.webm';a.click();$('status').textContent='වීඩියෝව නිර්යාත වුණා. බාගත වූ ගොනුව පරීක්ෂා කරන්න.';if(audioCtx)audioCtx.close()};
+ recorder.start(1000);$('status').textContent='නිර්යාත වෙමින් පවතී… පිටුව වසා දමන්න එපා.';playSequence(true);
+};
+
+const clipScenes=[['opening','ආරම්භය'],['daily','කාර්යාල සේවය'],['field','ක්ෂේත්‍ර වැඩ'],['meeting','රැස්වීම් / කණ්ඩායම් වැඩ'],['digital','ඩිජිටල් සේවා'],['projects','විශේෂ වැඩසටහන්']];
+function renderClipManager(){
+ const box=$('clipList');if(!box)return;
+ if(!clips.length){box.innerHTML='<div class="small">තවම දෛනික වැඩ වීඩියෝ කොටස් නැත. folder එකේ clips දාන්න.</div>';return}
+ box.innerHTML='';
+ clips.forEach((c,i)=>{
+  const row=document.createElement('div');row.style.cssText='border-top:1px solid var(--line);padding:12px 0';
+  row.innerHTML=`<video src="${c.url}" muted style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#000"></video>
+  <div style="font-weight:700;margin:8px 0">${i+1}. ${esc(c.name)} <span class="small">(${c.duration.toFixed(1)}s · ශබ්දය නිහඬයි)</span></div>
+  <label class="check"><input type="checkbox" data-en="${i}" ${c.enabled!==false?'checked':''}> මෙම කොටස භාවිතා කරන්න</label>
+  <label>ගැළපෙන තැන</label><select data-scene="${i}">${clipScenes.map(([v,l])=>`<option value="${v}" ${c.scene===v?'selected':''}>${l}</option>`).join('')}</select>
+  <label>Trim ආරම්භය: <span id="trimVal${i}">${c.trimStart||0}</span>s</label>
+  <input type="range" min="0" max="${Math.max(0,c.duration-2)}" step="0.5" value="${c.trimStart||0}" data-trim="${i}">
+  <label>භාවිතා කරන කාලය (තත්පර)</label><input type="number" min="2" max="10" step="0.5" value="${c.useDuration||6}" data-usedur="${i}">
+  <label>Crop ආකාරය</label><select data-crop="${i}">
+    <option value="fill-center" ${c.crop==='fill-center'?'selected':''}>16:9 fill — මැද</option>
+    <option value="fill-left" ${c.crop==='fill-left'?'selected':''}>16:9 fill — වම් පැත්ත</option>
+    <option value="fill-right" ${c.crop==='fill-right'?'selected':''}>16:9 fill — දකුණු පැත්ත</option>
+    <option value="fill-top" ${c.crop==='fill-top'?'selected':''}>16:9 fill — උඩ</option>
+    <option value="fill-bottom" ${c.crop==='fill-bottom'?'selected':''}>16:9 fill — යට</option>
+    <option value="fit-blur" ${c.crop==='fit-blur'?'selected':''}>සම්පූර්ණ රූපය + blur background</option>
+  </select>
+  <div class="row" style="margin-top:8px"><button class="secondary" data-up="${i}">↑ උඩට</button><button class="secondary" data-down="${i}">↓ යටට</button></div>`;
+  box.appendChild(row);
+ });
+ box.querySelectorAll('[data-en]').forEach(el=>el.onchange=()=>{clips[el.dataset.en].enabled=el.checked;updateTotal()});
+ box.querySelectorAll('[data-scene]').forEach(el=>el.onchange=()=>{clips[el.dataset.scene].scene=el.value;updateTotal()});
+ box.querySelectorAll('[data-trim]').forEach(el=>el.oninput=()=>{clips[el.dataset.trim].trimStart=Number(el.value);$('trimVal'+el.dataset.trim).textContent=el.value});
+ box.querySelectorAll('[data-usedur]').forEach(el=>el.onchange=()=>{clips[el.dataset.usedur].useDuration=Number(el.value);updateTotal()});
+ box.querySelectorAll('[data-crop]').forEach(el=>el.onchange=()=>{clips[el.dataset.crop].crop=el.value});
+ box.querySelectorAll('[data-up]').forEach(el=>el.onclick=()=>{const i=Number(el.dataset.up);if(i>0){[clips[i-1],clips[i]]=[clips[i],clips[i-1]];renderClipManager()}});
+ box.querySelectorAll('[data-down]').forEach(el=>el.onclick=()=>{const i=Number(el.dataset.down);if(i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];renderClipManager()}});
+}
+$('autoArrangeBtn').onclick=()=>{
+ clips.forEach(c=>{const n=(c.path||c.name).toLowerCase();
+  if(/morning|open|start|entrance/.test(n))c.scene='opening';
+  else if(/field|grama|village|home|visit/.test(n))c.scene='field';
+  else if(/meeting|team|discussion|training/.test(n))c.scene='meeting';
+  else if(/digital|qr|computer|online|system/.test(n))c.scene='digital';
+  else if(/project|kirana|school|children|environment/.test(n))c.scene='projects';
+  else c.scene='daily';
+  c.trimStart=c.duration>7?1:0;c.useDuration=Math.min(6,Math.max(2,c.duration-(c.trimStart||0)));
+ });
+ renderClipManager();updateTotal();$('status').textContent='කොටස් ගැළපෙන තැන්වලට arrange කළා. පෙරදසුනෙන් බලලා අවශ්‍ය නම් වෙනස් කරන්න.';
+};
+
+const APP_VERSION='1.4.0';
+const UPDATE_URL='https://drive.google.com/file/d/1950fdWBqYti6c_5cP-e7HjV0ryj2fFdE/view?usp=drivesdk';
+const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
+const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
+async function fetchFirst(urls){let last;for(const u of urls){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(r.ok)return r;last=new Error(u+' '+r.status)}catch(e){last=e}}throw last||new Error('fetch failed')}
+function collectWork(){
+ return {version:APP_VERSION,savedAt:new Date().toISOString(),
+  effects:{fx3d:$('fx3d').checked,fxStars:$('fxStars').checked,fxRays:$('fxRays').checked,fxLaser:$('fxLaser').checked,fxShine:$('fxShine').checked,fxCamera:$('fxCamera').checked,fitFive:$('fitFive').checked,fxSpeed:$('fxSpeed').value,introDur:$('introDur').value,chartDur:$('chartDur').value,resSel:$('resSel').value,musicVol:$('musicVol').value},
+  project,
+  clips:clips.map(c=>({name:c.name,path:c.path,scene:c.scene,trimStart:c.trimStart,useDuration:c.useDuration,crop:c.crop,enabled:c.enabled}))};
+}
+function applyWork(w){
+ if(!w)return;
+ if(w.effects){for(const [k,v] of Object.entries(w.effects)){const el=$(k);if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}
+  const [rw,rh]=String($('resSel').value).split('x').map(Number);if(rw){canvas.width=rw;canvas.height=rh}}
+ if(w.project)project={...project,...w.project};
+ if(w.clips&&clips.length){const map=new Map(w.clips.map(c=>[c.name,c]));clips.forEach(c=>{const saved=map.get(c.name);if(saved)Object.assign(c,{scene:saved.scene,trimStart:saved.trimStart,useDuration:saved.useDuration,crop:saved.crop,enabled:saved.enabled})});renderClipManager()}
+ updateTotal();drawIdle();
+}
+function saveWork(show=false){
+ try{localStorage.setItem('akmeemanaWorkV1',JSON.stringify(collectWork()));
+  $('saveStatus').textContent='වැඩ auto-save වුණා: '+new Date().toLocaleTimeString();
+  if(show)$('status').textContent='ඔබේ වැඩ save වුණා. දැන් update කළත් settings නැති වෙන්නේ නැහැ.';
+ }catch(e){console.warn(e)}
+}
+function downloadBackup(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(collectWork(),null,2)],{type:'application/json'}));
+ a.download='akmeemana-work-backup.json';a.click();
+}
+function restoreSavedWork(){
+ const injected=window.__RESTORED_WORK__;
+ if(injected){applyWork(injected);$('status').textContent='Update වුණා. ඔබේ පරණ වැඩ settings restore වුණා. දැන් ආයෙත් data folder එක select කරන්න.';return}
+ try{const raw=localStorage.getItem('akmeemanaWorkV1');if(raw){applyWork(JSON.parse(raw));$('saveStatus').textContent='කලින් save කරපු වැඩ settings restore වුණා.'}}catch(e){console.warn(e)}
+}
+async function startUpdate(){
+ saveWork(true);
+ $('updateBox').textContent='GitHub එකෙන් අලුත් settings බලනවා… සම්පූර්ණ app එක download වෙන්නේ නැහැ.';
+ try{
+  const res=await fetchFirst(SETTINGS_URLS);
+  if(!res.ok)throw new Error('settings fetch failed');
+  const settings=await res.json();
+  const current=localStorage.getItem('akmeemanaSettingsVersion')||'0';
+  if(settings.settingsVersion&&String(settings.settingsVersion)===String(current)&&!settings.forceApply){
+   $('updateBox').textContent='App එක දැනටමත් අලුත්ම settings වලින් update වෙලා තියෙනවා. Version: '+APP_VERSION+' · Settings: '+current;
+   return;
+  }
+  // Apply only the new settings. User clip trim/crop/arrange work is not touched.
+  if(settings.effects){for(const [k,v] of Object.entries(settings.effects)){const el=$(k);if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}}
+  if(settings.project)project={...project,...settings.project};
+  localStorage.setItem('akmeemanaSettingsVersion',String(settings.settingsVersion||''));
+  localStorage.setItem('akmeemanaAppliedSettings',JSON.stringify(settings));
+  saveWork(false);updateTotal();drawIdle();
+  $('updateBox').innerHTML='✅ Auto-update වුණා. අලුත් settings විතරයි ආවේ, සම්පූර්ණ app එක download වුණේ නැහැ.<br>'+(settings.notesSi||'')+'<br>Settings version: '+(settings.settingsVersion||'');
+  $('status').textContent='Update වුණා. ඔබේ clips trim/crop/arrange වැඩ ඒ විදියටම තියෙනවා.';
+  // Only if a code update is truly needed, fetch the small app HTML (not the whole package) and hot-swap with work preserved.
+  if(settings.minAppVersion&&settings.minAppVersion>APP_VERSION){
+   $('updateBox').innerHTML+='<br>අලුත් code එකත් ඕනේ නිසා කුඩා app file එක විතරක් අරගෙන auto-update වෙනවා…';
+   const htmlRes=await fetchFirst(APP_HTML_URLS);
+   let html=await htmlRes.text();
+   const work=JSON.stringify(collectWork()).replace(/</g,'\\u003c');
+   const inject='<script>window.__RESTORED_WORK__='+work+';<\/script>';
+   html=html.includes('</head>')?html.replace('</head>',inject+'</head>'):inject+html;
+   setTimeout(()=>{location.href=URL.createObjectURL(new Blob([html],{type:'text/html'}))},800);
+  }
+ }catch(e){
+  console.warn(e);
+  $('updateBox').innerHTML='GitHub settings ගන්න බැරි වුණා. internet එක බලලා ආයෙත් Update ඔබන්න. ඔබේ වැඩ save වෙලා තියෙනවා, නැති වෙන්නේ නැහැ.';
+ }
+}
+$('updateBtn').onclick=startUpdate;
+$('updateBtn2').onclick=startUpdate;
+$('backupBtn').onclick=()=>{saveWork(true);downloadBackup()};
+$('restoreInput').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;applyWork(JSON.parse(await f.text()));saveWork(true);
+ $('status').textContent='වැඩ backup එක restore වුණා. දැන් data folder එක select කරන්න.';
+});
+$('updateFileInput').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ let html=await f.text();
+ if(!html.includes('Akmeemana')&&!html.includes('අක්මීමන')){alert('මේක හරි app update file එක නෙවෙයි.');return}
+ saveWork(true);
+ const work=JSON.stringify(collectWork()).replace(/</g,'\\u003c');
+ const inject='<script>window.__RESTORED_WORK__='+work+';<\/script>';
+ html=html.includes('</head>')?html.replace('</head>',inject+'</head>'):inject+html;
+ $('status').textContent='Auto-update වෙනවා… ඔබේ වැඩ settings අරගෙන අලුත් version එක open වෙනවා.';
+ const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+ setTimeout(()=>{location.href=url},600);
+});
+setInterval(()=>saveWork(false),4000);
+window.addEventListener('beforeunload',()=>saveWork(false));
+document.addEventListener('change',()=>setTimeout(()=>saveWork(false),300));
+useDemo();renderClipManager();restoreSavedWork();
+try{const applied=JSON.parse(localStorage.getItem('akmeemanaAppliedSettings')||'null');if(applied){if(applied.effects){for(const [k,v] of Object.entries(applied.effects)){const el=$(k);if(el){if(el.type==='checkbox')el.checked=!!v;else el.value=v}}}if(applied.project)project={...project,...applied.project};updateTotal();drawIdle()}}catch(e){}
+</script></body></html>
