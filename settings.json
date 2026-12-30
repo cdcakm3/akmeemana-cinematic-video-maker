@@ -1,5 +1,5 @@
 {
-  "settingsVersion": "2026.12.30.4",
+  "settingsVersion": "2026.12.30.5",
   "appVersion": "2.1.0",
   "minAppVersion": "2.1.0",
   "notesSi": "v2.1.0: video එක smooth හැදෙනවා — ලස්සන transitions (cross dissolve+zoom, blur dissolve, light leak, whip pan, mask wipe, zoom through), smooth camera movement, rotated clips auto හරි අතට හරවලා zoom/crop කරලා fix කරනවා, stabilise එකෙන් shake එක අඩු වෙනවා. Fixed විනාඩි 5ක් නැහැ — දාපු data එක අනුව හොඳම කොටස් trim කරලා natural length එකෙන් හොඳම video එක auto හැදෙනවා. Voice-over නැහැ.",
@@ -216,5 +216,6 @@
       "thanks": "ඔබ නිසායි — ඔබ සැමට අපේ ප්‍රණාමය!"
     }
   },
-  "template": "gala"
+  "template": "gala",
+  "forceApply": true
 }
