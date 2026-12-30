@@ -69,7 +69,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </style></head><body>
 <div id="app">
 <div id="topbar">
- <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v2.0.0</span>
+ <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v2.1.0</span>
  <div id="steps"><span class="step on" id="st1">1 · Data folder එක</span><span class="step" id="st2">2 · Preview</span><span class="step" id="st3">3 · Export</span></div>
  <div class="sp"></div><div id="status">මුලින්ම data folder එක select කරන්න. Timeline එක auto හැදෙනවා.</div>
  <button id="undoBtn" title="Undo">↩ Undo</button><button id="redoBtn" title="Redo">↪ Redo</button>
@@ -91,9 +91,10 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
   <h3>✨ Effects</h3>
   <div id="fxBox"></div>
   <label>Effects intensity <span id="fxIntVal">1.0</span></label><input type="range" id="fxIntensity" min="0.2" max="2" step="0.1" value="1">
-  <label>Intro duration (තත්පර)</label><input type="number" id="introDur" min="6" max="40" value="18">
-  <label>Chart එකක duration (තත්පර)</label><input type="number" id="chartDur" min="4" max="20" value="9">
-  <label class="chk"><input type="checkbox" id="fitFive" checked> මුළු video එක විනාඩි 5කට ගළපන්න</label>
+  <label>Intro duration (තත්පර)</label><input type="number" id="introDur" min="6" max="40" value="12">
+  <label>Chart එකක duration (තත්පර)</label><input type="number" id="chartDur" min="4" max="20" value="7">
+  <label class="chk"><input type="checkbox" id="fitFive"> Manual: target duration එකකට ගළපන්න (auto එකේ නැහැ — data එකට අනුව natural length එක)</label>
+  <label>Target duration (තත්පර, manual විතරයි)</label><input type="number" id="targetDur" min="30" max="900" value="300">
   <button id="rebuildBtn" style="width:100%">🔄 Timeline එක auto ආයෙත් හදන්න</button>
   <h3>🖼 Media Bin <span class="small">(click කළාම timeline එකට යනවා)</span></h3>
   <div class="bin" id="bin"></div>
@@ -129,7 +130,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
   <label>Resolution</label><select id="resSel"><option value="1280x720">1280×720 HD</option><option value="1920x1080" selected>1920×1080 Full HD</option><option value="3840x2160">3840×2160 4K</option></select>
   <label>FPS</label><select id="fpsSel"><option>24</option><option selected>30</option><option>60</option></select>
   <label>Quality</label><select id="qSel"><option value="8000000">Standard · 8 Mbps</option><option value="16000000">High · 16 Mbps</option><option value="28000000" selected>Projector · 28 Mbps</option><option value="45000000">Maximum · 45 Mbps</option></select>
-  <p class="small">Export එක realtime වෙනවා (විනාඩි 5ක video එකට විනාඩි 5ක් විතර). MP4 support නම් MP4, නැත්නම් WebM save වෙනවා. Export වෙද්දී app එක වහන්න එපා.</p>
+  <p class="small">Export එක realtime වෙනවා (video එකේ දිගට සමාන වෙලාවක් විතර යනවා). Video එකේ දිග data එක අනුව natural විදියට හැදෙනවා — fixed විනාඩි 5ක් නැහැ. MP4 support නම් MP4, නැත්නම් WebM save වෙනවා. Export වෙද්දී app එක වහන්න එපා.</p>
   <button id="exportBtn2" class="primary big" style="width:100%">🎬 EXPORT VIDEO</button>
  </aside>
 </div></div>
@@ -141,12 +142,15 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='2.0.0';
+const W=1920,H=1080,APP_VERSION='2.1.0';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},easeOut=t=>1-Math.pow(1-clamp(t,0,1),3);
+const easeInOut=t=>{t=clamp(t,0,1);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const easeInOutSine=t=>-(Math.cos(Math.PI*clamp(t,0,1))-1)/2;
+let fxScale=1; // adaptive effects quality if frames drop
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const fmtT=s=>{s=Math.max(0,s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')+'.'+Math.floor((s%1)*10)};
@@ -159,10 +163,10 @@ charts:[
 {type:'progress',title:'විගණන අනුකූලතාව සහ ඩිජිටල් සේවා',labels:['විගණන අනුකූලතාව','QR සේවා'],values:[100,40],max:[100,40],highlight:'විගණන අනුකූලතාව 100%'}]};
 let images=[],videos=[],awardClip=null,timeline=[],selectedId=null,template='gala';
 let playing=false,playT=0,lastNow=0,raf=null,exporting=false,exportCancel=false,pxPerSec=7;
-let fx={fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:false,fxKenBurns:true};
-const FX_LABELS={fx3d:'3D fly-through intro',fxStars:'Star sparkles ✨',fxRays:'Light rays',fxLaser:'Laser lines',fxShine:'Shine sweep',fxCamera:'Camera movement / focus',fxLetterbox:'Letterbox bars',fxVignette:'Vignette',fxGrain:'Film grain',fxKenBurns:'Ken Burns (images)'};
+let fx={fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:false,fxKenBurns:true,fxSmooth:true,fxStabilise:true,fxAutoRotate:true};
+const FX_LABELS={fx3d:'3D fly-through intro',fxStars:'Star sparkles ✨',fxRays:'Light rays',fxLaser:'Laser lines',fxShine:'Shine sweep',fxCamera:'Camera movement / focus',fxLetterbox:'Letterbox bars',fxVignette:'Vignette',fxGrain:'Film grain',fxKenBurns:'Ken Burns (images)',fxSmooth:'Smooth transitions / camera',fxStabilise:'Stabilise clips (crop-zoom + smooth pan)',fxAutoRotate:'Auto-fix rotated clips (හරි අතට හරවන්න)'};
 const GRADES={none:'None',cinematic:'🎬 Cinematic',warm:'🌅 Warm',vivid:'🌈 Vivid',mono:'⬛ Mono',golden:'🏆 Golden',tealorange:'🟦🟧 Teal-Orange'};
-const TRANSITIONS={fade:'Fade',dissolve:'Dissolve',slide:'Slide',zoom:'Zoom',wipe:'Wipe',none:'None (cut)'};
+const TRANSITIONS={crosszoom:'✨ Cross Dissolve + Zoom',blurdissolve:'🌫 Blur Dissolve',lightleak:'🌟 Light Leak / Golden Flash',whip:'💨 Whip Pan',maskwipe:'🎭 Mask Wipe',zoomthrough:'🔍 Zoom Through',slidescale:'↔ Slide + Scale',fade:'Fade',dissolve:'Dissolve',slide:'Slide',zoom:'Zoom',wipe:'Wipe',none:'None (cut)'};
 const SCENES={opening:'ආරම්භය',daily:'කාර්යාල සේවය',field:'ක්ෂේත්‍ර වැඩ',meeting:'රැස්වීම් / කණ්ඩායම්',digital:'ඩිජිටල් සේවා',projects:'විශේෂ වැඩසටහන්'};
 function setStatus(s){$('status').textContent=s}
 function setStep(n){[1,2,3].forEach(i=>$('st'+i).classList.toggle('on',i===n))}
@@ -191,28 +195,35 @@ async function loadFiles(files){
   if(f.type.startsWith('video/')||/\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name)){const url=URL.createObjectURL(f),v=document.createElement('video');
    v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;
    const ok=await new Promise(r=>{v.onloadedmetadata=()=>r(isFinite(v.duration)&&v.videoWidth>0);v.onerror=()=>r(false);setTimeout(()=>r(isFinite(v.duration)&&v.videoWidth>0),3500)});
-   const item={id:uid(),name:f.name,path,el:v,url,duration:ok?v.duration:6,ok,scene:sceneOf(path)};
+   if(ok){try{v.currentTime=Math.min(0.6,Math.max(0.1,v.duration/3));
+     await new Promise(r=>{v.onseeked=r;setTimeout(r,900)})}catch(e){}}
+   const vw=v.videoWidth||0,vh=v.videoHeight||0,portrait=vh>vw&&vw>0;
+   const nameRot=/rotat(e|ed)?[-_ ]?(90|270|180)|sideways|පැත්තට/i.test(path)?90:0;
+   const item={id:uid(),name:f.name,path,el:v,url,duration:ok?v.duration:6,ok,scene:sceneOf(path),
+    vw,vh,portrait,autoRotate:nameRot||(portrait?90:0)};
    if(lower.includes('award'))awardClip=item;else videos.push(item);continue}
   if(f.type.startsWith('audio/')||/\.(mp3|wav|m4a|ogg)$/i.test(f.name)){
    if(lower.includes('music')){$('musicAudio').src=URL.createObjectURL(f);music=true}continue}
   other++}
  images.sort((a,b)=>a.name.localeCompare(b.name));videos.sort((a,b)=>a.name.localeCompare(b.name));
- const bad=videos.filter(v=>!v.ok).length;
- $('detect').innerHTML=`✅ Load වුණා!<br>🖼 රූප <b>${images.length}</b> · 🎞 දෛනික clips <b>${videos.length}</b>${bad?` · <span style="color:#fbbf24">⚠ decode වෙන්නේ නැති clips ${bad}</span>`:''}<br>🏆 Award video: <b>${awardClip?'ඇත':'නැත'}</b> · 📊 Charts <b>${project.charts?.length||0}</b><br>🎵 Music: ${music?'ඇත':'නැත'}`;
+ const badList=videos.filter(v=>!v.ok),bad=badList.length;
+ const rotated=videos.filter(v=>v.autoRotate).length;
+ $('detect').innerHTML=`✅ Load වුණා!<br>🖼 රූප <b>${images.length}</b> · 🎞 Clips <b>${videos.length}</b>${rotated?` · 🔄 පැත්තට හැරිලා තිබුණු clips <b>${rotated}</b>ක් auto හරි අතට හරවනවා`:''}<br>🏆 Award video: <b>${awardClip?'ඇත':'නැත'}</b> · 📊 Charts <b>${project.charts?.length||0}</b> · 🎵 Music: ${music?'ඇත':'නැත'}${bad?`<br><span style="color:#fbbf24">⚠ මේ clips ${bad} decode වෙන්නේ නැහැ (codec එක support නැහැ — .MOV/HEVC වෙන්න පුළුවන්): ${badList.slice(0,4).map(v=>esc(v.name)).join(', ')}${bad>4?'…':''}<br>ඒවා video එකට දාන්නේ නැහැ. පුළුවන් නම් MP4 (H.264) වලට convert කරලා දාන්න.</span>`:''}`;
  afterLoad()}
 function afterLoad(){buildTimelineAuto();renderBin();setStep(2);
  setStatus('Timeline එක auto හැදුණා ✅ දැන් ▶ Preview බලලා, හරි නම් EXPORT ඔබන්න.');
  const saved=localStorage.getItem('akmeemanaWorkV2');if(saved){try{applyWork(JSON.parse(saved),true)}catch(e){}}
- drawAt(0);saveWork()}
+ const titleIt=timeline.find(x=>x.kind==='title');
+ playT=titleIt?itemStart(titleIt.id)+1.2:0;drawAt(playT);saveWork()}
 $('folderInput').addEventListener('change',e=>loadFiles([...e.target.files]));
 $('filesInput').addEventListener('change',e=>loadFiles([...e.target.files]));
 $('demoBtn').onclick=useDemo;
 /* ---------- timeline build ---------- */
 function mkItem(kind,name,dur,extra={}){return{id:uid(),kind,name,dur,mediaId:null,chartIdx:null,trimStart:0,speed:1,crop:'fill-center',
- transition:'fade',transDur:0.8,grade:'cinematic',bright:100,contrast:105,sat:110,text:'',textSize:64,textPos:'bottom',textColor:'#ffffff',
+ transition:'crosszoom',transDur:1.0,rotate:'auto',stabilise:true,grade:'cinematic',bright:100,contrast:105,sat:110,text:'',textSize:64,textPos:'bottom',textColor:'#ffffff',
  caption:'',captionOn:true,volume:0,mute:true,scene:'daily',...extra}}
 function buildTimelineAuto(){pushUndo();timeline=[];
- const introDur=Number($('introDur').value||18),chartDur=Number($('chartDur').value||9);
+ const introDur=Number($('introDur').value||12),chartDur=Number($('chartDur').value||7);
  if(fx.fx3d&&images.length)timeline.push(mkItem('intro','🎬 3D Cinematic Intro',introDur,{transition:'none',captionOn:false}));
  timeline.push(mkItem('title','🏆 Title — '+project.title,7,{mediaId:images[0]?.id,caption:project.subtitle,transition:'zoom'}));
  const caps={opening:'අපේ දවස ආරම්භ වන ආකාරය',daily:project.captions?.daily,field:'ක්ෂේත්‍රයේ අපේ සේවය',meeting:'එකට සැලසුම් කරමු, එකට වැඩ කරමු',digital:'තාක්ෂණය සමඟ කාර්යක්ෂම සේවයක්',projects:project.captions?.projects};
@@ -225,7 +236,7 @@ function buildTimelineAuto(){pushUndo();timeline=[];
  (projImgs.length?projImgs:images.slice(-6)).slice(0,7).forEach(im=>timeline.push(mkItem('image',im.name,4.5,{mediaId:im.id,caption:project.captions?.projects||''})));
  if(awardClip)timeline.push(mkItem('video','🏆 සම්මාන මොහොත',awardClip.duration||14,{mediaId:awardClip.id,caption:project.captions?.award||'',transition:'zoom'}));
  else if(images[1])timeline.push(mkItem('image','🏆 සම්මාන මොහොත',7,{mediaId:images[1].id,caption:project.award}));
- timeline.push(mkItem('closing','🙏 '+project.closing,9,{mediaId:images[images.length-1]?.id,caption:'දෙවැනි ස්ථානය අවසානය නොවේ — ඉදිරි ගමනේ ආරම්භයයි',transition:'fade'}));
+ timeline.push(mkItem('closing','🙏 '+project.closing,7,{mediaId:images[images.length-1]?.id,caption:'දෙවැනි ස්ථානය අවසානය නොවේ — ඉදිරි ගමනේ ආරම්භයයි',transition:'fade'}));
  if($('fitFive').checked){const total=timeline.reduce((a,x)=>a+x.dur,0);if(total>0){const s=300/total;timeline.forEach(x=>x.dur=Math.max(1.5,x.dur*s))}}
  selectedId=timeline[0]?.id;playT=0;renderTimeline();renderProps()}
 $('rebuildBtn').onclick=()=>{buildTimelineAuto();drawAt(0);setStatus('Timeline එක ආයෙත් auto හැදුණා.')};
@@ -240,20 +251,42 @@ function gradeFilter(it){const base={none:'',cinematic:'contrast(1.12) saturate(
  vivid:'saturate(1.45) contrast(1.1)',mono:'grayscale(1) contrast(1.15)',golden:'sepia(.45) saturate(1.3) hue-rotate(-12deg) brightness(1.05)',
  tealorange:'contrast(1.15) saturate(1.25) hue-rotate(-15deg)'}[it.grade||'none']||'';
  return `${base} brightness(${(it.bright??100)/100}) contrast(${(it.contrast??100)/100}) saturate(${(it.sat??100)/100})`.trim()}
+function effectiveRotation(it,m){
+ if(it&&it.rotate!==undefined&&it.rotate!=='auto')return Number(it.rotate)||0;
+ if(fx.fxAutoRotate===false)return 0;
+ return (m&&m.autoRotate)||0}
 function drawMediaCover(el,it,local,alpha=1,extraZoom=1,offsetX=0){
  if(!el)return;const w=el.videoWidth||el.naturalWidth||el.width||1280,h=el.videoHeight||el.naturalHeight||el.height||720;if(!w||!h)return;
- ctx.save();ctx.globalAlpha=alpha;ctx.filter=gradeFilter(it);
- const kb=(fx.fxKenBurns&&it.kind==='image')?1+0.08*ease(local/Math.max(it.dur,1)):1;
- const cam=fx.fxCamera?1+0.03*Math.sin(local*.5):1;
- if(it.crop==='fit-blur'){const s=Math.max(W/w,H/h)*1.15;ctx.filter='blur(38px) brightness(.55)';ctx.drawImage(el,(W-w*s)/2,(H-h*s)/2,w*s,h*s);
-  ctx.filter=gradeFilter(it);const s2=Math.min(W/w,H/h);ctx.drawImage(el,(W-w*s2)/2+offsetX,(H-h*s2)/2,w*s2,h*s2)}
- else{const s=Math.max(W/w,H/h)*kb*cam*extraZoom;let dx=(W-w*s)/2+offsetX,dy=(H-h*s)/2;
-  if(it.crop==='fill-left')dx=offsetX;if(it.crop==='fill-right')dx=W-w*s+offsetX;
-  if(it.crop==='fill-top')dy=0;if(it.crop==='fill-bottom')dy=H-h*s;
-  if(fx.fxCamera&&it.kind==='video')dx+=Math.sin(local*.35)*14;
-  ctx.drawImage(el,dx,dy,w*s,h*s)}
+ const m=mediaOf(it);const rot=((effectiveRotation(it,m)%360)+360)%360;
+ const swapped=(rot===90||rot===270);const ew=swapped?h:w,eh=swapped?w:h;
+ const prog=easeInOutSine(clamp(local/Math.max(it.dur||1,1),0,1));
+ const kb=(fx.fxKenBurns&&it.kind==='image')?1+0.09*prog:1;
+ // smooth slow push-in (never jumps) + stabilise crop-zoom to hide shake/edges
+ const push=fx.fxSmooth!==false?1+0.045*prog:1;
+ const stab=(fx.fxStabilise!==false&&it.stabilise!==false&&it.kind==='video')?1.10:1.02;
+ const panX=(fx.fxSmooth!==false&&fx.fxCamera)?lerp(-16,16,prog):0;
+ const panY=(fx.fxSmooth!==false&&fx.fxCamera)?lerp(7,-7,prog):0;
+ ctx.save();ctx.globalAlpha=alpha;
+ const drawAt=(scale,filter,ox=0,oy=0)=>{
+   ctx.save();ctx.filter=filter;ctx.translate(W/2+ox,H/2+oy);ctx.rotate(rot*Math.PI/180);
+   // after rotation, cover-fit using swapped dims: draw size in unrotated space
+   const dw=w*scale,dh=h*scale;
+   let dx=-dw/2,dy=-dh/2;
+   if(!swapped){if(it.crop==='fill-left')dx=-W/2;if(it.crop==='fill-right')dx=W/2-dw;
+     if(it.crop==='fill-top')dy=-H/2;if(it.crop==='fill-bottom')dy=H/2-dh}
+   ctx.drawImage(el,dx,dy,dw,dh);ctx.restore()};
+ if(it.crop==='fit-blur'&&rot===0){
+   const sb=Math.max(W/w,H/h)*1.18;ctx.save();ctx.filter='blur(38px) brightness(.55)';
+   ctx.drawImage(el,(W-w*sb)/2,(H-h*sb)/2,w*sb,h*sb);ctx.restore();
+   const sf=Math.min(W/w,H/h)*0.98;ctx.save();ctx.filter=gradeFilter(it);
+   ctx.drawImage(el,(W-w*sf)/2+offsetX+panX*.3,(H-h*sf)/2+panY*.3,w*sf,h*sf);ctx.restore();
+ }else{
+   // rotate first, then cover-crop the (possibly swapped) frame to 16:9 with slight zoom
+   const scale=Math.max(W/ew,H/eh)*kb*push*stab*extraZoom;
+   drawAt(scale,gradeFilter(it),offsetX+panX,panY);
+ }
  ctx.restore()}
-function stars(t){if(!fx.fxStars)return;const n=Math.round(120*Number($('fxIntensity').value));
+function stars(t){if(!fx.fxStars)return;const n=Math.round(120*Number($('fxIntensity').value)*fxScale);
  for(let i=0;i<n;i++){const x=(i*337.7)%W,y=(i*191.3)%H,tw=.3+.7*Math.abs(Math.sin(t*2+i));
   ctx.save();ctx.globalAlpha=tw;ctx.fillStyle=i%7?'#fff':'#ffd75a';ctx.beginPath();ctx.arc(x,y,i%11?1.6:3,0,7);ctx.fill();
   if(i%17===0){ctx.strokeStyle='rgba(255,215,90,.8)';ctx.beginPath();ctx.moveTo(x-14,y);ctx.lineTo(x+14,y);ctx.moveTo(x,y-14);ctx.lineTo(x,y+14);ctx.stroke()}ctx.restore()}}
@@ -311,7 +344,7 @@ const CHART_COLORS=['#d4af37','#3b82f6','#22c55e','#f97316','#a855f7','#ec4899',
 function drawChart(it,t,local){
  const ch=project.charts?.[it.chartIdx];gradientBg();rays(t);stars(t);
  if(!ch){drawCaption(it);return}
- const p=easeOut(clamp(local/(it.dur*.65),0,1));
+ const p=easeInOut(clamp(local/(it.dur*.65),0,1));
  ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='900 68px "Noto Sans Sinhala",sans-serif';
  wrap(ch.title,960,150,1600,84);
  const focus=fx.fxCamera?Math.floor(clamp(local/it.dur,0,.99)*ch.values.length):-1;
@@ -357,15 +390,45 @@ function drawAt(t){
   ctx.fillText('Data folder එක select කළාම timeline එක auto හැදෙනවා',960,680);letterbox();updateTransport(t);return}
  const cur=itemAt(t);if(!cur)return;const it=cur.item,local=cur.local;
  const prev=timeline[cur.index-1];
- if(prev&&it.transition!=='none'&&local<(it.transDur||0.8)&&cur.index>0){
-  const p=ease(clamp(local/(it.transDur||0.8),0,1));
-  drawItemBase(prev,t,prev.dur-(it.transDur-local));
-  ctx.save();
-  if(it.transition==='fade'||it.transition==='dissolve'){ctx.globalAlpha=p;drawItemBase(it,t,local)}
-  else if(it.transition==='slide'){ctx.translate((1-p)*W,0);drawItemBase(it,t,local)}
-  else if(it.transition==='wipe'){ctx.beginPath();ctx.rect(0,0,W*p,H);ctx.clip();drawItemBase(it,t,local)}
-  else if(it.transition==='zoom'){ctx.translate(960,540);ctx.scale(.7+.3*p,.7+.3*p);ctx.globalAlpha=p;ctx.translate(-960,-540);drawItemBase(it,t,local)}
-  ctx.restore();
+ if(prev&&it.transition!=='none'&&local<(it.transDur||1.0)&&cur.index>0){
+  const td=it.transDur||1.0,raw=clamp(local/td,0,1),p=easeInOut(raw);
+  const tr=it.transition;
+  const drawPrev=(fn)=>{ctx.save();if(fn)fn();drawItemBase(prev,t,prev.dur-(td-local));ctx.restore()};
+  const drawCur=(fn)=>{ctx.save();if(fn)fn();drawItemBase(it,t,local);ctx.restore()};
+  const zoomC=(sc,al,blur)=>()=>{ctx.translate(960,540);ctx.scale(sc,sc);ctx.translate(-960,-540);
+    ctx.globalAlpha=al;if(blur>0.4)ctx.filter=`blur(${blur.toFixed(1)}px)`};
+  if(tr==='whip'){
+    drawPrev(()=>{ctx.translate(-p*W,0);ctx.filter=`blur(${(Math.sin(raw*Math.PI)*18).toFixed(1)}px)`});
+    drawCur(()=>{ctx.translate((1-p)*W,0);ctx.filter=`blur(${(Math.sin(raw*Math.PI)*18).toFixed(1)}px)`});
+  }else if(tr==='maskwipe'||tr==='wipe'){
+    drawPrev(null);
+    drawCur(()=>{const x=-300+(W+600)*p;ctx.beginPath();
+      ctx.moveTo(0,0);ctx.lineTo(x-260,0);ctx.lineTo(x,H);ctx.lineTo(0,H);ctx.closePath();ctx.clip()});
+    // gold edge line sweeping with the mask
+    ctx.save();ctx.strokeStyle='rgba(255,215,90,.9)';ctx.lineWidth=5;ctx.shadowColor='#ffd75a';ctx.shadowBlur=22;
+    const gx=-300+(W+600)*p;ctx.beginPath();ctx.moveTo(gx-260,0);ctx.lineTo(gx,H);ctx.stroke();ctx.restore();
+  }else if(tr==='zoomthrough'||tr==='zoom'){
+    drawPrev(zoomC(1+p*.85,1-p,p*10));
+    drawCur(zoomC(.72+.28*p,p,(1-p)*10));
+  }else if(tr==='slidescale'||tr==='slide'){
+    drawPrev(()=>{ctx.translate(-p*W*.22,0);ctx.globalAlpha=1-p*.7});
+    drawCur(()=>{ctx.translate((1-p)*W*.38,0);ctx.translate(960,540);
+      const sc=.92+.08*p;ctx.scale(sc,sc);ctx.translate(-960,-540);ctx.globalAlpha=Math.min(1,p*1.6)});
+  }else if(tr==='lightleak'){
+    drawPrev(zoomC(1+.05*p,1,0));
+    drawCur(zoomC(.97+.03*p,p,(1-p)*6));
+    const flash=Math.sin(raw*Math.PI);
+    const g=ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'rgba(255,190,60,0)');
+    g.addColorStop(clamp(raw,0,1),`rgba(255,214,110,${(.55*flash).toFixed(3)})`);
+    g.addColorStop(1,'rgba(255,140,40,0)');
+    ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=`rgba(255,240,200,${(.28*flash).toFixed(3)})`;ctx.fillRect(0,0,W,H);ctx.restore();
+  }else{ // crosszoom / blurdissolve / fade / dissolve — always overlapping, never a hard cut
+    const blurAmt=tr==='blurdissolve'?16:tr==='crosszoom'?7:2;
+    drawPrev(zoomC(1+.055*p,1,p*blurAmt*.6));
+    drawCur(zoomC(.955+.045*p,p,(1-p)*blurAmt));
+  }
  }else drawItemBase(it,t,local);
  drawTextOverlay(it,local);
  if($('safeMargins').checked){ctx.strokeStyle='rgba(34,197,94,.9)';ctx.lineWidth=3;ctx.strokeRect(96,54,W-192,H-108);
@@ -379,15 +442,15 @@ function syncFxUI(){$('fxBox').innerHTML=Object.keys(FX_LABELS).map(k=>
  `<label class="chk"><input type="checkbox" data-fx="${k}" ${fx[k]?'checked':''}> ${FX_LABELS[k]}</label>`).join('');
  document.querySelectorAll('[data-fx]').forEach(el=>el.onchange=()=>{fx[el.dataset.fx]=el.checked;drawAt(playT);saveWork()})}
 const TEMPLATES={
- gala:{fx:{fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:false,fxKenBurns:true},grade:'golden',trans:'zoom',musicVol:.22,intensity:1},
- doc:{fx:{fx3d:false,fxStars:false,fxRays:false,fxLaser:false,fxShine:false,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:true,fxKenBurns:true},grade:'cinematic',trans:'dissolve',musicVol:.16,intensity:.6},
- epic:{fx:{fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:true,fxKenBurns:true},grade:'tealorange',trans:'slide',musicVol:.3,intensity:1.5},
- clean:{fx:{fx3d:false,fxStars:false,fxRays:false,fxLaser:false,fxShine:true,fxCamera:false,fxLetterbox:false,fxVignette:false,fxGrain:false,fxKenBurns:true},grade:'none',trans:'fade',musicVol:.14,intensity:.5}};
+ gala:{fx:{fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:false,fxKenBurns:true},grade:'golden',trans:'crosszoom',musicVol:.22,intensity:1},
+ doc:{fx:{fx3d:false,fxStars:false,fxRays:false,fxLaser:false,fxShine:false,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:true,fxKenBurns:true},grade:'cinematic',trans:'blurdissolve',musicVol:.16,intensity:.6},
+ epic:{fx:{fx3d:true,fxStars:true,fxRays:true,fxLaser:true,fxShine:true,fxCamera:true,fxLetterbox:true,fxVignette:true,fxGrain:true,fxKenBurns:true},grade:'tealorange',trans:'whip',musicVol:.3,intensity:1.5},
+ clean:{fx:{fx3d:false,fxStars:false,fxRays:false,fxLaser:false,fxShine:true,fxCamera:false,fxLetterbox:false,fxVignette:false,fxGrain:false,fxKenBurns:true},grade:'none',trans:'crosszoom',musicVol:.14,intensity:.5}};
 function markTemplate(){document.querySelectorAll('#templates button').forEach(b=>b.classList.toggle('on',b.dataset.tpl===template))}
 function applyTemplate(name){pushUndo();template=name;const tp=TEMPLATES[name];if(!tp)return;
  fx={...tp.fx};$('fxIntensity').value=tp.intensity;$('fxIntVal').textContent=Number(tp.intensity).toFixed(1);
  $('musicVol').value=tp.musicVol;timeline.forEach(it=>{if(it.kind==='image'||it.kind==='video')it.grade=tp.grade;
-  if(it.transition!=='none')it.transition=tp.trans});
+  });
  syncFxUI();markTemplate();renderProps();drawAt(playT);saveWork();
  setStatus('Template එක apply වුණා: '+name)}
 document.querySelectorAll('#templates button').forEach(b=>b.onclick=()=>applyTemplate(b.dataset.tpl));
@@ -461,6 +524,10 @@ function renderProps(){const it=timeline.find(x=>x.id===selectedId);const box=$(
  <label>Scene / ගැළපෙන තැන</label><select id="pScene">${opts(SCENES,it.scene)}</select>
  <label class="chk"><input type="checkbox" id="pMute" ${it.mute?'checked':''}> Clip sound mute (නිහඬ)</label>
  <label>Clip volume</label><input type="range" id="pVol" min="0" max="1" step="0.05" value="${it.volume}">`:''}
+ <label>Rotate / හරවන්න (rotated clip fix)</label><select id="pRotate">
+  ${[['auto','🤖 Auto — හරි අතට auto හරවන්න'],['0','0° — හරවන්න එපා'],['90','90° ↻'],['180','180° — upside-down fix'],['270','270° ↺']]
+  .map(([v,l])=>`<option value="${v}" ${String(it.rotate??'auto')===v?'selected':''}>${l}</option>`).join('')}</select>
+ <label class="chk"><input type="checkbox" id="pStab" ${it.stabilise!==false?'checked':''}> Stabilise — smooth crop-zoom + pan (shake අඩු කරන්න)</label>
  <label>Crop / Fit</label><select id="pCrop">
   ${[['fill-center','16:9 fill — මැද'],['fill-left','16:9 fill — වම'],['fill-right','16:9 fill — දකුණ'],['fill-top','16:9 fill — උඩ'],['fill-bottom','16:9 fill — යට'],['fit-blur','සම්පූර්ණ රූපය + blur background']]
   .map(([v,l])=>`<option value="${v}" ${it.crop===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -480,7 +547,7 @@ function renderProps(){const it=timeline.find(x=>x.id===selectedId);const box=$(
  bind('pDur',el=>{it.dur=clamp(Number(el.value)||it.dur,1,60);renderTimeline()});
  bind('pTrim',el=>it.trimStart=Number(el.value));bind('pSpeed',el=>it.speed=Number(el.value));
  bind('pScene',el=>it.scene=el.value);bind('pMute',el=>it.mute=el.checked);bind('pVol',el=>it.volume=Number(el.value));
- bind('pCrop',el=>it.crop=el.value);bind('pTrans',el=>it.transition=el.value);
+ bind('pCrop',el=>it.crop=el.value);bind('pRotate',el=>it.rotate=el.value);bind('pStab',el=>it.stabilise=el.checked);bind('pTrans',el=>it.transition=el.value);
  bind('pTransDur',el=>it.transDur=Number(el.value));bind('pGrade',el=>it.grade=el.value);
  bind('pBright',el=>it.bright=Number(el.value));bind('pContrast',el=>it.contrast=Number(el.value));
  bind('pSat',el=>it.sat=Number(el.value));bind('pText',el=>{it.text=el.value;renderTimeline()});
@@ -507,10 +574,15 @@ function play(){if(!timeline.length){setStatus('මුලින්ම data folde
  if(playT>=totalDur()-0.05)playT=0;playing=true;$('playBtn').textContent='⏸';setStep(2);
  for(const a of[$('musicAudio')])if(a.src)a.play().catch(()=>{});
  lastNow=performance.now();
- const frame=now=>{if(!playing)return;playT+=(now-lastNow)/1000;lastNow=now;
+ const frame=now=>{if(!playing)return;const dtms=now-lastNow;playT+=dtms/1000;lastNow=now;
+  fxScale=dtms>55?Math.max(.35,fxScale*.85):Math.min(1,fxScale*1.04);preloadNext(playT);
   if(playT>=totalDur()){playT=totalDur();pause();drawAt(playT);setStatus('Preview එක ඉවරයි. හරි නම් EXPORT ඔබන්න 🎬');return}
   syncVideo(playT);audioAt(playT);drawAt(playT);raf=requestAnimationFrame(frame)};
  raf=requestAnimationFrame(frame)}
+function preloadNext(t){const cur=itemAt(t);if(!cur)return;
+ for(let i=cur.index+1;i<Math.min(timeline.length,cur.index+3);i++){
+  const m=mediaOf(timeline[i]);if(m&&m.el&&m.el.tagName==='VIDEO'&&m.el.readyState<3){
+   m.el.preload='auto';try{m.el.load()}catch(e){}}}}
 function pause(){playing=false;$('playBtn').textContent='▶';if(raf)cancelAnimationFrame(raf);
  if(currentVideoEl)currentVideoEl.pause();
  for(const a of[$('musicAudio')])a.pause()}
@@ -535,7 +607,10 @@ function photoCard(m,x,y,w,h,rot,alpha){if(!m||!m.el)return;ctx.save();ctx.globa
  ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=50;ctx.fillStyle='#f8fafc';ctx.fillRect(-w/2-14,-h/2-14,w+28,h+28);
  ctx.shadowBlur=0;ctx.save();ctx.beginPath();ctx.rect(-w/2,-h/2,w,h);ctx.clip();
  const ew=m.el.videoWidth||m.el.naturalWidth||m.el.width||1280,eh=m.el.videoHeight||m.el.naturalHeight||m.el.height||720;
- const s=Math.max(w/ew,h/eh);ctx.drawImage(m.el,-ew*s/2,-eh*s/2,ew*s,eh*s);ctx.restore();
+ const mrot=(m.el.videoWidth&&fx.fxAutoRotate!==false)?(m.autoRotate||0):0;
+ const sw=(mrot===90||mrot===270),rw=sw?eh:ew,rh=sw?ew:eh;
+ const s=Math.max(w/rw,h/rh)*1.04;ctx.rotate(mrot*Math.PI/180);
+ ctx.drawImage(m.el,-ew*s/2,-eh*s/2,ew*s,eh*s);ctx.restore();
  ctx.strokeStyle='#d4af37';ctx.lineWidth=4;ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
 function kineticLines(lines,local,cx=960,cy=540,size=92,color='#ffd75a'){
  lines.forEach((line,i)=>{const p=easeBack(clamp((local-i*.28)/.8,0,1));if(p<=0)return;
@@ -605,9 +680,12 @@ function drawItemBase(it,t,local){
  if(it.kind==='image'){drawPhotoStory(it,t,local);return}
  // video clips: real footage full-frame with grade + designed caption bar
  gradientBg();const m=mediaOf(it);
- if(m&&m.el&&m.ok!==false)drawMediaCover(m.el,it,local);
- else{ctx.textAlign='center';ctx.fillStyle='#fbbf24';ctx.font='700 54px "Noto Sans Sinhala",sans-serif';
-  wrap('⚠ මෙම clip එක decode වෙන්නේ නැහැ: '+it.name,960,540,1500,70)}
+ if(m&&m.el&&m.ok!==false&&m.el.readyState>=2)drawMediaCover(m.el,it,local);
+ else{gradientBg();rays(t);stars(t);ctx.textAlign='center';
+  ctx.fillStyle='#ffd75a';ctx.font='900 72px "Noto Sans Sinhala",sans-serif';
+  wrap(it.caption||'ඔබගේ දෛනික කැපවීම',960,470,1500,92);
+  ctx.fillStyle='#fbbf24';ctx.font='700 42px "Noto Sans Sinhala",sans-serif';
+  wrap(m&&m.ok===false?('⚠ මෙම clip එක decode වෙන්නේ නැහැ: '+it.name):('🎞 '+it.name),960,620,1500,58)}
  effects(t);
  if(it.captionOn&&it.caption){const cp=ease(clamp(local/.6,0,1));ctx.save();ctx.translate((1-cp)*-500,0);
   ctx.fillStyle='rgba(2,8,23,.85)';ctx.fillRect(0,900,1240,104);ctx.fillStyle='#d4af37';ctx.fillRect(0,900,10,104);
@@ -615,43 +693,54 @@ function drawItemBase(it,t,local){
   wrap(it.caption,56,968,1120,54);ctx.restore()}}
 // override auto-build with designed story structure
 function buildTimelineAuto(){pushUndo();timeline=[];
- const introDur=Number($('introDur').value||18),chartDur=Number($('chartDur').value||9);
+ const introDur=Number($('introDur').value||12),chartDur=Number($('chartDur').value||7);
  if(fx.fx3d&&images.length)timeline.push(mkItem('intro','🎬 3D Cinematic Intro',introDur,{transition:'none',captionOn:false,grade:'golden'}));
- timeline.push(mkItem('title','🏆 Title Reveal',7,{mediaId:images[1]?.id||images[0]?.id,transition:'zoom',captionOn:false}));
- timeline.push(mkItem('section','අක්මීමන අපේ කොට්ඨාසය',4,{num:'01',caption:'අප සේවය කරන භූමිය සහ ජනතාව',transition:'slide',captionOn:false}));
- FACTS.slice(0,3).forEach(f=>timeline.push(mkItem('bignumber','🔢 '+f.label,3.6,{fact:f,transition:'zoom',captionOn:false})));
- timeline.push(mkItem('section','ඔබගේ දෛනික කැපවීම',4,{num:'02',caption:'කාර්යාලය තුළත්, ක්ෂේත්‍රය තුළත්',transition:'slide',captionOn:false}));
+ timeline.push(mkItem('title','🏆 Title Reveal',6,{mediaId:images[1]?.id||images[0]?.id,transition:'lightleak',transDur:1.2,captionOn:false}));
+ timeline.push(mkItem('section','අක්මීමන අපේ කොට්ඨාසය',3.2,{num:'01',caption:'අප සේවය කරන භූමිය සහ ජනතාව',transition:'maskwipe',transDur:1.0,captionOn:false}));
+ FACTS.slice(0,3).forEach(f=>timeline.push(mkItem('bignumber','🔢 '+f.label,3,{fact:f,transition:'zoomthrough',transDur:0.95,captionOn:false})));
+ timeline.push(mkItem('section','ඔබගේ දෛනික කැපවීම',3.2,{num:'02',caption:'කාර්යාලය තුළත්, ක්ෂේත්‍රය තුළත්',transition:'maskwipe',transDur:1.0,captionOn:false}));
  const caps={opening:'අපේ දවස ආරම්භ වන ආකාරය',daily:project.captions?.daily,field:'ක්ෂේත්‍රයේ අපේ සේවය',meeting:'එකට සැලසුම් කරමු, එකට වැඩ කරමු',digital:'තාක්ෂණය සමඟ කාර්යක්ෂම සේවයක්',projects:project.captions?.projects};
  const order={opening:0,daily:1,field:2,meeting:3,digital:4,projects:5};
  const goodClips=videos.filter(v=>v.ok!==false&&v.duration>=2);
  if(goodClips.length){[...goodClips].sort((a,b)=>(order[a.scene]-order[b.scene])||a.name.localeCompare(b.name))
-  .forEach(v=>{const portrait=v.el.videoHeight>v.el.videoWidth;
+  .forEach((v,vi)=>{const portrait=v.portrait||v.el.videoHeight>v.el.videoWidth;
    timeline.push(mkItem('video',v.name,clamp(Math.min(6,v.duration),2,10),
-   {mediaId:v.id,scene:v.scene,caption:caps[v.scene]||'',crop:portrait?'fit-blur':'fill-center',
+   {mediaId:v.id,scene:v.scene,caption:caps[v.scene]||'',crop:'fill-center',
+    rotate:'auto',stabilise:true,transition:vi%3===2?'whip':'crosszoom',transDur:vi%3===2?0.75:1.05,
     trimStart:v.duration>8?1:0,grade:'cinematic'}))})}
- else images.slice(2,8).forEach((im,i)=>timeline.push(mkItem('image','📸 Photo Story '+(i+1),4.5,{mediaId:im.id,seed:i,caption:project.captions?.daily||''})));
- timeline.push(mkItem('section','අපේ සාමූහික ප්‍රගතිය',4,{num:'03',caption:'දත්ත වලින් පෙනෙන අපේ ගමන',transition:'slide',captionOn:false}));
- (project.charts||[]).forEach((ch,i)=>timeline.push(mkItem('chart','📊 '+ch.title,chartDur,{chartIdx:i,caption:'',captionOn:false,transition:'slide'})));
- FACTS.slice(3).forEach(f=>timeline.push(mkItem('bignumber','🔢 '+f.label,3.6,{fact:f,transition:'zoom',captionOn:false})));
- timeline.push(mkItem('section','ජනතාව වෙනුවෙන් විශේෂ වැඩසටහන්',4,{num:'04',caption:project.captions?.projects||'',transition:'slide',captionOn:false}));
+ else images.slice(2,8).forEach((im,i)=>timeline.push(mkItem('image','📸 Photo Story '+(i+1),4,{mediaId:im.id,seed:i,caption:project.captions?.daily||''})));
+ timeline.push(mkItem('section','අපේ සාමූහික ප්‍රගතිය',3.2,{num:'03',caption:'දත්ත වලින් පෙනෙන අපේ ගමන',transition:'maskwipe',transDur:1.0,captionOn:false}));
+ (project.charts||[]).forEach((ch,i)=>timeline.push(mkItem('chart','📊 '+ch.title,chartDur,{chartIdx:i,caption:'',captionOn:false,transition:'zoomthrough',transDur:1.0})));
+ FACTS.slice(3).forEach(f=>timeline.push(mkItem('bignumber','🔢 '+f.label,3,{fact:f,transition:'zoomthrough',transDur:0.95,captionOn:false})));
+ timeline.push(mkItem('section','ජනතාව වෙනුවෙන් විශේෂ වැඩසටහන්',3.2,{num:'04',caption:project.captions?.projects||'',transition:'maskwipe',transDur:1.0,captionOn:false}));
  const used=new Set(timeline.map(x=>x.mediaId));
  const projImgs=images.filter(x=>/project|kirana|pasalai|abhigaha|nugaduwa|environment|children|special/i.test(x.name)&&!used.has(x.id));
  const storyImgs=(projImgs.length?projImgs:images.filter(x=>!used.has(x.id))).slice(0,6);
- storyImgs.forEach((im,i)=>timeline.push(mkItem('image','📸 Photo Story — '+(i+1),4.5,{mediaId:im.id,seed:i+2,caption:project.captions?.projects||''})));
- if(awardClip)timeline.push(mkItem('award','🏆 සම්මාන මොහොත',awardClip.duration||14,{mediaId:awardClip.id,transition:'zoom',captionOn:false}));
- else if(images[1])timeline.push(mkItem('award','🏆 සම්මාන මොහොත',8,{mediaId:images[1].id,transition:'zoom',captionOn:false}));
- timeline.push(mkItem('closing','🙏 '+project.closing,9,{mediaId:images[images.length-1]?.id,transition:'fade',captionOn:false}));
+ storyImgs.forEach((im,i)=>timeline.push(mkItem('image','📸 Photo Story — '+(i+1),4,{mediaId:im.id,seed:i+2,caption:project.captions?.projects||'',transition:'slidescale',transDur:1.0})));
+ if(awardClip)timeline.push(mkItem('award','🏆 සම්මාන මොහොත',awardClip.duration||14,{mediaId:awardClip.id,transition:'lightleak',transDur:1.25,captionOn:false,rotate:'auto',stabilise:true}));
+ else if(images[1])timeline.push(mkItem('award','🏆 සම්මාන මොහොත',8,{mediaId:images[1].id,transition:'lightleak',transDur:1.25,captionOn:false}));
+ timeline.push(mkItem('closing','🙏 '+project.closing,7,{mediaId:images[images.length-1]?.id,transition:'crosszoom',transDur:1.2,captionOn:false}));
  fitTimeline();selectedId=timeline[0]?.id;playT=0;renderTimeline();renderProps()}
-function fitTimeline(){let target=300;
+function fitTimeline(){
+ // Natural best length: duration = whatever the good data makes.
+ // No stretching/padding to a fixed target in auto mode.
+ // Manual target only if user explicitly enables it in the editor.
  if(!$('fitFive').checked)return;
- const total=timeline.reduce((a,x)=>a+x.dur,0);if(total>0){const s=target/total;
-  timeline.forEach(x=>x.dur=Math.max(1.6,x.dur*s))}}
+ const target=Number($('targetDur')?.value||300);
+ const total=timeline.reduce((a,x)=>a+x.dur,0);
+ if(total>0&&Math.abs(total-target)/target>0.03){const sc=target/total;
+  timeline.forEach(x=>x.dur=Math.max(1.6,x.dur*sc))}}
 /* ---------- save / autosave / update ---------- */
 async function saveBlob(blob,filename){
- if(window.AndroidBridge&&AndroidBridge.saveFileBase64){
-  const buf=new Uint8Array(await blob.arrayBuffer());let bin='';
-  const CH=0x8000;for(let i=0;i<buf.length;i+=CH)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+CH));
-  AndroidBridge.saveFileBase64(filename,blob.type||'video/webm',btoa(bin));return 'Downloads folder එක'}
+ if(window.AndroidBridge&&(AndroidBridge.startSave||AndroidBridge.saveFileBase64)){
+  const buf=new Uint8Array(await blob.arrayBuffer());
+  const b64=bytes=>{let bin='';const CH=0x8000;
+   for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return btoa(bin)};
+  if(AndroidBridge.startSave){AndroidBridge.startSave(filename,blob.type||'video/webm');
+   const CH=262144;for(let i=0;i<buf.length;i+=CH)AndroidBridge.appendChunk(b64(buf.subarray(i,i+CH)));
+   AndroidBridge.finishSave()}
+  else AndroidBridge.saveFileBase64(filename,blob.type||'video/webm',b64(buf));
+  return 'Downloads folder එක'}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000);return 'Downloads folder එක'}
 function collectWork(){return{version:APP_VERSION,savedAt:new Date().toISOString(),template,fx,
@@ -659,7 +748,7 @@ function collectWork(){return{version:APP_VERSION,savedAt:new Date().toISOString
  musicVol:$('musicVol').value,project,
  timeline:timeline.map(it=>({...it,mediaName:mediaOf(it)?.name||null}))}}
 function applyWork(w,quiet){if(!w)return;
- if(w.fx)fx=w.fx;if(w.template)template=w.template;if(w.project)project={...project,...w.project};
+ if(w.fx)fx={...fx,...w.fx};if(w.template)template=w.template;if(w.project)project={...project,...w.project};
  if(w.fxIntensity)$('fxIntensity').value=w.fxIntensity;
  if(w.introDur)$('introDur').value=w.introDur;if(w.chartDur)$('chartDur').value=w.chartDur;
  if(w.fitFive!==undefined)$('fitFive').checked=!!w.fitFive;
@@ -749,22 +838,31 @@ $('exportBtn').onclick=()=>exportVideo(false);
 $('exportBtn2').onclick=()=>exportVideo(false);
 /* ---------- one-button auto flow ---------- */
 let dataLoaded=false;
+function autoFixRotation(){let fixed=0;
+ [...videos,...(awardClip?[awardClip]:[])].forEach(v=>{
+  const portrait=v.portrait||((v.el.videoHeight||0)>(v.el.videoWidth||0));
+  v.autoRotate=/rotat(e|ed)?[-_ ]?(90|270|180)|sideways/i.test(v.path||v.name)?90:(portrait?90:0);
+  if(v.autoRotate)fixed++});
+ timeline.forEach(it=>{if(it.kind==='video'||it.kind==='award'){it.rotate='auto';it.stabilise=true;
+  if(it.crop==='fit-blur')it.crop='fill-center'}});
+ return fixed}
 function analyseAndPrepare(){
  // smart auto decisions
  videos.forEach(v=>{v.scene=sceneOf(v.path||v.name)});
  applyTemplate('gala');$('resSel').value='1920x1080';canvas.width=1920;canvas.height=1080;
- $('fpsSel').value='30';$('qSel').value='28000000';$('fitFive').checked=true;
- buildTimelineAuto()}
+ $('fpsSel').value='30';$('qSel').value='28000000';$('fitFive').checked=false;
+ $('introDur').value='12';$('chartDur').value='7';
+ buildTimelineAuto();autoFixRotation()}
 async function autoCreate(){
  if(!dataLoaded){setStatus('මුලින්ම data folder එක select කරන්න.');return}
- const stages=['🔍 Clips analyse කරනවා…','🎞 Story එක හදනවා…','✨ Effects + charts දානවා…','🎵 Music mix කරනවා…','🎬 Export කරනවා…'];
+ const stages=['🔍 Clips analyse කරනවා…','🔄 Rotated clips හරි අතට හරවනවා…','🎞 Story එක smooth transitions එක්ක හදනවා…','✨ Effects + charts දානවා…','🎵 Music mix කරනවා…','🎬 Export කරනවා…'];
  $('exportModal').style.display='flex';$('expCancel').style.display='none';
- for(let i=0;i<4;i++){$('expInfo').textContent=stages[i];$('expFill').style.width=((i+1)*8)+'%';
+ for(let i=0;i<5;i++){$('expInfo').textContent=stages[i];$('expFill').style.width=((i+1)*7)+'%';
   $('expScene').textContent='හොඳම විදියට auto හදනවා — මුකුත් කරන්න ඕනේ නැහැ.';
   await new Promise(r=>setTimeout(r,450));
   if(i===0){videos=videos.filter(v=>v.ok!==false||true)}
-  if(i===1)analyseAndPrepare()}
- $('expInfo').textContent=stages[4];$('expCancel').style.display='';
+  if(i===2)analyseAndPrepare()}
+ $('expInfo').textContent=stages[5];$('expCancel').style.display='';
  hideAuto();await exportVideo(true)}
 function showAuto(show){const o=$('autoScreen');if(o)o.style.display=show?'flex':'none'}
 function hideAuto(){showAuto(false)}
@@ -781,10 +879,10 @@ function buildAutoScreen(){
   <p id="autoSub" style="color:#c7d2e8;line-height:1.7">Data folder එක select කරන්න. ඊට පස්සේ එක button එකක් ඔබන්න.<br>හොඳම cinematic video එක <b>auto</b> හැදෙනවා — slides ඒ විදියට නෙවෙයි, data එකෙන් අලුත් motion graphics විදියට.</p>
   <label class="filebtn" style="font-size:17px;padding:16px">📁 1 · Data folder එක select කරන්න<input id="autoFolder" type="file" webkitdirectory directory multiple hidden></label>
   <label class="filebtn alt">📱 Android නම්: files ටික select කරන්න<input id="autoFiles" type="file" accept="image/*,video/*,audio/*,application/json,.json" multiple hidden></label>
-  <div id="autoDetect" class="small" style="margin:10px 0">තවම data load කරලා නැහැ.</div>
+  <div id="autoDetect" class="small" style="margin:10px 0">තවම data load කරලා නැහැ. Clips ලැයිස්තුවක් පෙන්වන්නේ නැහැ — summary එක විතරයි. ඔක්කොම auto වෙනවා.</div>
   <button id="autoBtn" class="primary" disabled style="width:100%;font-size:24px;padding:22px;border-radius:16px;font-weight:900">🎬 2 · හොඳම වීඩියෝව AUTO හදන්න</button>
   <div style="margin-top:16px"><button id="advancedBtn">⚙ Advanced editor එකෙන් වෙනස් කරන්න</button></div>
-  <p class="small">විනාඩි 5ක් විතර · 1080p · animated charts + counters · music auto mix · එක button එකයි</p></div>`;
+  <p class="small">Data එකට අනුව natural length එක (හොඳ කොටස් විතරක් trim කරලා) · 1080p · smooth transitions · rotated clips auto fix · එක button එකයි</p></div>`;
  document.body.appendChild(o);
  $('autoFolder').addEventListener('change',async e=>{await loadFiles([...e.target.files]);autoLoaded()});
  $('autoFiles').addEventListener('change',async e=>{await loadFiles([...e.target.files]);autoLoaded()});

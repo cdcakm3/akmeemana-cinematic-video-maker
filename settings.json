@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.3",
-  "appVersion": "2.0.0",
-  "minAppVersion": "2.0.0",
-  "notesSi": "අලුත් Advanced Editor v2.0.0: එක button එකෙන් හොඳම video එක auto හැදෙනවා. Slides ඒ විදියට දාන්නේ නැහැ — data එකෙන් අලුත් motion graphics, animated counters, charts, framed photo cards හැදෙනවා. Voice-over නැහැ, music විතරයි.",
+  "settingsVersion": "2026.12.30.4",
+  "appVersion": "2.1.0",
+  "minAppVersion": "2.1.0",
+  "notesSi": "v2.1.0: video එක smooth හැදෙනවා — ලස්සන transitions (cross dissolve+zoom, blur dissolve, light leak, whip pan, mask wipe, zoom through), smooth camera movement, rotated clips auto හරි අතට හරවලා zoom/crop කරලා fix කරනවා, stabilise එකෙන් shake එක අඩු වෙනවා. Fixed විනාඩි 5ක් නැහැ — දාපු data එක අනුව හොඳම කොටස් trim කරලා natural length එකෙන් හොඳම video එක auto හැදෙනවා. Voice-over නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
@@ -15,7 +15,10 @@
     "introDur": "18",
     "chartDur": "9",
     "resSel": "1920x1080",
-    "musicVol": "0.22"
+    "musicVol": "0.22",
+    "fxSmooth": true,
+    "fxStabilise": true,
+    "fxAutoRotate": true
   },
   "project": {
     "title": "අපේ ගමන… අපේ කැපවීම… අපේ ජයග්‍රහණය!",
