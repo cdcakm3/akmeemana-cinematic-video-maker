@@ -69,7 +69,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </style></head><body>
 <div id="app">
 <div id="topbar">
- <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v2.1.0</span>
+ <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v3.2.1</span>
  <div id="steps"><span class="step on" id="st1">1 · Data folder එක</span><span class="step" id="st2">2 · Preview</span><span class="step" id="st3">3 · Export</span></div>
  <div class="sp"></div><div id="status">මුලින්ම data folder එක select කරන්න. Timeline එක auto හැදෙනවා.</div>
  <button id="undoBtn" title="Undo">↩ Undo</button><button id="redoBtn" title="Redo">↪ Redo</button>
@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.2.0';
+const W=1920,H=1080,APP_VERSION='3.2.1';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -902,12 +902,18 @@ function buildAutoScreen(){
   <label class="filebtn alt">📱 Android නම්: files ටික select කරන්න<input id="autoFiles" type="file" accept="image/*,video/*,audio/*,application/json,.json" multiple hidden></label>
   <div id="autoDetect" class="small" style="margin:10px 0">තවම data load කරලා නැහැ. Clips ලැයිස්තුවක් පෙන්වන්නේ නැහැ — summary එක විතරයි. ඔක්කොම auto වෙනවා.</div>
   <button id="autoBtn" class="primary" disabled style="width:100%;font-size:24px;padding:22px;border-radius:16px;font-weight:900">🎬 2 · හොඳම වීඩියෝව AUTO හදන්න</button>
+  <div style="display:flex;gap:10px;align-items:stretch;margin-top:14px">
+   <button id="mainUpdateBtn" style="flex:1;background:linear-gradient(90deg,#b8912a,#ffd75a);color:#141003;border:0;font-size:21px;padding:18px 14px;border-radius:16px;font-weight:900;cursor:pointer;box-shadow:0 10px 34px rgba(212,175,55,.38)">⬆ UPDATE කරන්න</button>
+   <span id="mainVerPill" style="display:flex;align-items:center;padding:0 16px;border:1px solid rgba(212,175,55,.75);border-radius:16px;color:#ffe9a8;background:rgba(4,12,30,.9);font-size:18px;font-weight:900;white-space:nowrap">v${APP_VERSION}</span>
+  </div>
+  <div id="mainUpdateStatus" class="small" style="margin-top:8px;color:#ffe9a8;font-weight:700">දැන් version එක v${APP_VERSION} · අලුත් update එකක් තියෙනවද බලන්න UPDATE ඔබන්න</div>
   <div style="margin-top:16px"><button id="advancedBtn">⚙ Advanced editor එකෙන් වෙනස් කරන්න</button></div>
   <p class="small">Data එකට අනුව natural length එක (හොඳ කොටස් විතරක් trim කරලා) · 1080p · smooth transitions · rotated clips auto fix · එක button එකයි</p></div>`;
  document.body.appendChild(o);
  $('autoFolder').addEventListener('change',async e=>{await loadFiles([...e.target.files]);autoLoaded()});
  $('autoFiles').addEventListener('change',async e=>{await loadFiles([...e.target.files]);autoLoaded()});
  $('autoBtn').onclick=autoCreate;
+ $('mainUpdateBtn').onclick=mainUpdateCheck;
  $('advancedBtn').onclick=()=>{hideAuto();setStatus('Advanced editor එක. ආයෙත් auto එකට යන්න උඩින් Auto button එක ඔබන්න.')}
 }
 function autoLoaded(){dataLoaded=true;$('autoBtn').disabled=false;
@@ -2114,6 +2120,54 @@ async function hotSwapToLatestApp(){
   document.open();document.write(out);document.close();
  }catch(e){console.warn(e);updateHotSwapBusy=false;
   showUpdateBanner('⬆ අලුත් version එකක් තියෙනවා — update කරන්න මෙතැන ඔබන්න (internet බලන්න)');}}
+let mainUpdateBusy=false;
+async function mainUpdateCheck(){
+ if(mainUpdateBusy)return;mainUpdateBusy=true;
+ const btn=$('mainUpdateBtn'),st=$('mainUpdateStatus');
+ const say=m=>{if(st)st.textContent=m;const ub=$('updateBox');if(ub)ub.textContent=m;setStatus(m)};
+ if(btn){btn.disabled=true;btn.textContent='⏳ UPDATE බලනවා…'}
+ say('⏳ GitHub එකෙන් අලුත් update එකක් තියෙනවද බලනවා… දැන් v'+APP_VERSION);
+ try{
+  saveWork();
+  const settings=await(await fetchFirst(SETTINGS_URLS)).json();
+  const html=await(await fetchFirst(APP_HTML_URLS)).text();
+  const m=html.match(/APP_VERSION\s*=\s*'([^']+)'/);
+  const remoteVer=m?m[1]:'0';
+  const targetVer=(settings.minAppVersion&&cmpVer3(settings.minAppVersion,remoteVer)>0)?settings.minAppVersion:remoteVer;
+  if(html.length>10000&&cmpVer3(remoteVer,APP_VERSION)>0){
+   if(settings.effects)fx={...fx,...settings.effects};
+   if(settings.project)project={...project,...settings.project};
+   if(settings.template&&TEMPLATES[settings.template])template=settings.template;
+   try{localStorage.setItem('akmeemanaSettingsVersion',String(settings.settingsVersion||''));
+    localStorage.setItem('akmeemanaAppliedSettings',JSON.stringify(settings));
+    localStorage.setItem('akmeemanaWorkV2',JSON.stringify(collectWork()))}catch(e){}
+   say('⬇ අලුත් version එක v'+remoteVer+' load වෙනවා… ඉන්න');
+   if(btn)btn.textContent='⬇ v'+remoteVer+' load වෙනවා…';
+   const work=JSON.stringify(collectWork()).replace(/</g,'\\u003c');
+   const inject='<script>window.__RESTORED_WORK__='+work+';<\/script>';
+   const out=html.includes('</head>')?html.replace('</head>',inject+'</head>'):inject+html;
+   sessionStorage.setItem('akmeemanaHotSwapTried',remoteVer);
+   /* document.write keeps same origin/localStorage in Android WebView + Electron */
+   document.open();document.write(out);document.close();
+   return;
+  }
+  /* already latest app code: still apply newer settings if any */
+  const curSettings=localStorage.getItem('akmeemanaSettingsVersion')||'0';
+  if(settings.settingsVersion&&String(settings.settingsVersion)!==String(curSettings)){
+   if(settings.effects)fx={...fx,...settings.effects};
+   if(settings.project)project={...project,...settings.project};
+   if(settings.template&&TEMPLATES[settings.template])template=settings.template;
+   localStorage.setItem('akmeemanaSettingsVersion',String(settings.settingsVersion));
+   localStorage.setItem('akmeemanaAppliedSettings',JSON.stringify(settings));
+   syncFxUI();markTemplate();drawAt(playT);saveWork();
+  }
+  say('✅ අලුත්ම version එක තියෙනවා v'+APP_VERSION);
+  if(btn)btn.textContent='⬆ UPDATE කරන්න';
+ }catch(e){console.warn(e);
+  say('⚠ Update බලන්න බැරි වුණා. Internet එක බලලා ආයෙත් UPDATE ඔබන්න. දැන් v'+APP_VERSION);
+  if(btn)btn.textContent='⬆ UPDATE කරන්න';
+ }finally{mainUpdateBusy=false;const b=$('mainUpdateBtn');if(b)b.disabled=false}
+}
 function showUpdateBanner(msg){let b=$('updateBanner');
  if(!b){b=document.createElement('div');b.id='updateBanner';
   b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999;background:linear-gradient(90deg,#b8912a,#ffd75a);'+
