@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.1.2';
+const W=1920,H=1080,APP_VERSION='3.2.0';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -3002,4 +3002,274 @@ drawAt(0);
 const autoTopBtn=document.createElement('button');autoTopBtn.textContent='🎬 AUTO හදන්න';
 autoTopBtn.className='primary';autoTopBtn.onclick=()=>showAuto(true);
 $('topbar').insertBefore(autoTopBtn,$('exportBtn'));
+
+/* ================================================================
+   v3.2.0 — SAFE STAGED AUTO (AUTO halfway crash fix).
+   Stages checkpointed; Android stops at preview, export is a
+   separate user press; media capped; watchdog degrades effects
+   instead of dying. CapCut toolkit/speed/no-text/no-voice kept.
+   ================================================================ */
+const SAFE_ANDROID=IS_ANDROID;
+let stageState={stage:'idle',label:'',ts:Date.now(),done:false};
+function setStage(stage,label,pct,done){
+ stageState={stage,label:label||stage,ts:Date.now(),done:!!done};
+ try{localStorage.setItem('akmeemanaStage',JSON.stringify(stageState));
+  localStorage.setItem('akmeemanaWorkV2',JSON.stringify(collectWork()))}catch(e){}
+ let b=$('stageBanner');
+ if(!b){b=document.createElement('div');b.id='stageBanner';
+  b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:95;background:rgba(4,12,30,.88);color:#ffe9a8;border:1px solid rgba(212,175,55,.6);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;max-width:78vw';
+  document.body.appendChild(b)}
+ b.textContent='Stage: '+stageState.label;
+ if(pct!==undefined&&$('expFill'))$('expFill').style.width=pct+'%';
+ if(label&&$('expInfo'))$('expInfo').textContent=label;
+}
+function prevStage(){try{return JSON.parse(localStorage.getItem('akmeemanaStage')||'null')}catch(e){return null}}
+/* Android safe defaults */
+function applySafeDefaults(){
+ if(SAFE_ANDROID){
+  $('resSel').value='1280x720';$('qSel').value='8000000';$('fpsSel').value='30';
+  fxScale=Math.min(fxScale,.35);fx.fxGrain=false;fx.fxLaser=false;
+  canvas.width=960;canvas.height=540;
+ }else{$('resSel').value='1920x1080';canvas.width=1280;canvas.height=720}
+}
+/* preview size override: 960x540 phone */
+setPreviewSize=function(){if(!exporting){
+ if(SAFE_ANDROID){canvas.width=960;canvas.height=540}
+ else{canvas.width=1280;canvas.height=720}}};
+/* blur backgrounds 160x90 on Android, cache capped */
+const _blurCache32=new Map();
+blurredBg=function(el){if(!el)return null;
+ let c=_blurCache32.get(el);if(c)return c;
+ const bw=SAFE_ANDROID?160:320,bh=SAFE_ANDROID?90:180;
+ c=document.createElement('canvas');c.width=bw;c.height=bh;
+ const g=c.getContext('2d');
+ const ew=el.videoWidth||el.naturalWidth||el.width||1280,
+       eh=el.videoHeight||el.naturalHeight||el.height||720;
+ const sc=Math.max(bw/ew,bh/eh)*1.15;
+ try{g.filter='brightness(.72) saturate(1.18)';
+  g.drawImage(el,(bw-ew*sc)/2,(bh-eh*sc)/2,ew*sc,eh*sc)}catch(e){}
+ if(_blurCache32.size>24)_blurCache32.delete(_blurCache32.keys().next().value);
+ _blurCache32.set(el,c);return c};
+/* media window: current decoder only (+next if memory ok) */
+function memPressure(){try{
+ if(performance.memory&&performance.memory.jsHeapSizeLimit)
+  return performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit;
+}catch(e){}return 0}
+manageVideoMemory=function(t){try{const cur=itemAt(t);if(!cur)return;
+ const keep=new Set();const m0=mediaOf(cur.item);
+ if(m0&&m0.el&&m0.el.tagName==='VIDEO'){keep.add(m0);ensureVideoLoaded(m0)}
+ if(memPressure()<.65&&!SAFE_ANDROID||memPressure()<.45){
+  for(let i=cur.index+1;i<Math.min(timeline.length,cur.index+3);i++){
+   const m=mediaOf(timeline[i]);
+   if(m&&m.el&&m.el.tagName==='VIDEO'){keep.add(m);ensureVideoLoaded(m);break}}}
+ [...videos,...(awardClip?[awardClip]:[])].forEach(m=>{
+  if(!keep.has(m))releaseVideo(m)});
+}catch(e){}};
+/* cap media for phone: best 30 clips + 20 images */
+let capNote='',capOriginalTotal=0;
+function capMediaForPhone(){
+ capNote='';if(!SAFE_ANDROID)return;
+ const total=videos.length+images.length;if(!capOriginalTotal)capOriginalTotal=total;
+ if(total<=40&&videos.length<=30&&images.length<=20)return;
+ const vScore=v=>(v.ok===false?-100:0)+(v.steadyScore||50)
+   -((v.shake||0)*.6)+Math.min(20,(v.vw||0)/96)+Math.min(10,v.duration||0);
+ if(videos.length>30){
+  const ranked=[...videos].sort((a,b)=>vScore(b)-vScore(a));
+  const keep=new Set(ranked.slice(0,30));
+  ranked.slice(30).forEach(releaseVideo);
+  videos=videos.filter(v=>keep.has(v));}
+ if(images.length>20){
+  images.forEach(im=>{try{analyseImage(im)}catch(e){}});
+  const iScore=im=>((im.edgeRatio||0)*100)-((im.textHeavy)?8:0);
+  const ranked=[...images].sort((a,b)=>iScore(b)-iScore(a));
+  const keep=new Set(ranked.slice(0,20));
+  /* keep first images (title/award) always */
+  images.slice(0,2).forEach(im=>keep.add(im));
+  images=images.filter(im=>keep.has(im)).slice(0,22);}
+ capNote='📱 Phone එකට සැහැල්ලු වෙන්න හොඳම clips '+videos.length+
+  'ක් + රූප '+images.length+'ක් විතරක් ගත්තා (මුළු '+capOriginalTotal+'න්).';
+}
+/* big preview-ready export bar */
+function showPreviewReady(){
+ hideAuto();$('exportModal').style.display='none';
+ let bar=$('previewReadyBar');
+ if(!bar){bar=document.createElement('div');bar.id='previewReadyBar';
+  bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:96;display:flex;gap:10px;align-items:center;background:rgba(4,12,30,.94);border:1px solid #d4af37;border-radius:18px;padding:14px 16px;box-shadow:0 18px 60px rgba(0,0,0,.65);max-width:94vw;flex-wrap:wrap;justify-content:center';
+  bar.innerHTML='<span style="color:#ffe9a8;font-weight:800">✅ Preview එක ලෑස්තියි</span>'+
+   '<button id="prPlay" style="font-size:17px;padding:14px 18px;border-radius:12px">▶ Preview බලන්න</button>'+
+   '<button id="prExport" class="primary" style="font-size:20px;padding:16px 24px;border-radius:14px;font-weight:900">🎬 EXPORT කරන්න</button>';
+  document.body.appendChild(bar);
+  $('prPlay').onclick=()=>{bar.style.display='none';seekTo(0);play()};
+  $('prExport').onclick=()=>{bar.style.display='none';exportVideo(false)};}
+ bar.style.display='flex';
+ setPreviewSize();seekTo(0);
+ setStatus('✅ Preview එක ලෑස්තියි. බලලා හරි නම් EXPORT ඔබන්න.'+(capNote?' '+capNote:''));
+}
+/* staged AUTO */
+const _analyseAndPreparePrev=analyseAndPrepare;
+analyseAndPrepare=function(){
+ videos.forEach(v=>{v.scene=sceneOf(v.path||v.name)});
+ applyTemplate('gala');applySafeDefaults();
+ if(!SAFE_ANDROID){$('resSel').value='1920x1080';$('qSel').value='20000000'}
+ $('fpsSel').value='30';$('fitFive').checked=false;
+ $('introDur').value=SAFE_ANDROID?'8':'12';
+ $('chartDur').value=SAFE_ANDROID?'5.5':'7';
+ buildTimelineAuto();autoFixRotation();setPreviewSize()};
+autoCreate=async function(){
+ if(!dataLoaded){setStatus('මුලින්ම data folder එක select කරන්න.');return}
+ const modal=$('exportModal');modal.style.display='flex';
+ $('expCancel').style.display='none';
+ try{
+  setStage('cap','📱 Media තෝරනවා (phone එකට සැහැල්ලුවට)…',4);
+  capMediaForPhone();await yieldUI();
+  setStage('analyse','🔍 Clips එකින් එක analyse කරනවා…',8);
+  const analysed=await analyseAllMedia((i,n,name)=>{
+   setStage('analyse','🔍 Analyse '+i+'/'+n+' · '+name,
+    8+Math.round(i/Math.max(n,1)*30))});
+  /* re-cap by steadiness now shake is known */
+  capMediaForPhone();
+  const rotated=analysed.filter(v=>v.autoRotate).length;
+  const shaky=analysed.filter(v=>(v.shake||0)>=72).length;
+  setStage('timeline','🎞 Story එක හදනවා… rotated '+rotated+
+   ' fix කළා · shake වැඩි '+shaky+' trim/අයින් කළා',46);
+  await yieldUI();
+  analyseAndPrepare();
+  await yieldUI();
+  setStage('preview','✨ Motion graphics + grade ලෑස්තියි',58);
+  saveWork();await yieldUI();
+  if(SAFE_ANDROID){
+   /* STOP: preview first, export only on user press */
+   setStage('preview-ready','✅ Preview එක ලෑස්තියි — EXPORT ඔබන්න',62,true);
+   modal.style.display='none';showPreviewReady();return;
+  }
+  setStage('export','🎬 Export කරනවා…',64);
+  $('expCancel').style.display='';hideAuto();
+  await exportVideo(true);
+ }catch(e){console.warn('AUTO stage error',e);
+  modal.style.display='none';
+  setStage(stageState.stage,'⚠ '+stageState.label+' stage එකේ ප්‍රශ්නයක්. ආයෙත් AUTO ඔබන්න — වැඩේ save වෙලා තියෙනවා.');
+  setStatus('⚠ ප්‍රශ්නයක් ආවා, app එක වහන්නේ නැහැ. ආයෙත් AUTO ඔබන්න.');
+  showAuto(true)}
+};
+if($('autoBtn'))$('autoBtn').onclick=autoCreate;
+/* watchdog + safe export */
+exportVideo=async function(auto=false){
+ if(exporting)return;
+ if(!timeline.length){setStatus('මුලින්ම data folder එක select කරන්න.');showAuto(true);return}
+ pause();exportCancel=false;setStep(3);
+ setStage('export','🎬 Export කරනවා… (වැඩේ save වෙලා තියෙනවා)',64);
+ saveWork();
+ const [rw,rh]=($('resSel').value||(SAFE_ANDROID?'1280x720':'1920x1080'))
+   .split('x').map(Number);
+ canvas.width=rw;canvas.height=rh;
+ const fps=30;
+ const bitrate=SAFE_ANDROID?8000000:Number($('qSel').value||20000000);
+ fxScale=SAFE_ANDROID?.35:1;
+ if(SAFE_ANDROID){fx.fxGrain=false;fx.fxLaser=false}
+ const used=new Set(timeline.map(it=>mediaOf(it)).filter(Boolean));
+ [...videos,...(awardClip?[awardClip]:[])].forEach(m=>{
+  if(!used.has(m))releaseVideo(m)});
+ _blurCache32.clear();
+ exporting=true;
+ let stream,audioCtx=null;
+ try{
+  stream=canvas.captureStream(fps);
+  try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+   const dest=audioCtx.createMediaStreamDestination();
+   const ma=$('musicAudio');
+   if(ma&&ma.src){let rec=mediaSrcCache.get(ma);
+    if(!rec){const src=audioCtx.createMediaElementSource(ma);
+     const g=audioCtx.createGain();src.connect(g);
+     g.connect(audioCtx.destination);rec={g};mediaSrcCache.set(ma,rec)}
+    rec.g.gain.value=Number($('musicVol').value||.22);
+    try{rec.g.connect(dest)}catch(e){}}
+   dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+   window.__bcAudio={ctx:audioCtx,dest}}catch(e){console.warn(e)}
+  const mimes=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4',
+   'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const mime=mimes.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  if(!mime)throw new Error('MediaRecorder unsupported');
+  const isMp4=mime.startsWith('video/mp4'),ext=isMp4?'mp4':'webm';
+  const chunks=[];let chunkBytes=0;
+  const recorder=new MediaRecorder(stream,{mimeType:mime,
+   videoBitsPerSecond:bitrate,audioBitsPerSecond:128000});
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size){
+   chunks.push(e.data);chunkBytes+=e.data.size}};
+  $('exportModal').style.display='flex';$('expCancel').style.display='';
+  const tot=totalDur(),t0=performance.now();
+  let degraded=0,lastWatch=0;window.__frameMs=0;
+  const done=new Promise(res=>{recorder.onstop=async()=>{
+   $('exportModal').style.display='none';exporting=false;
+   try{
+    if(exportCancel){setStage('export-cancel','Export එක cancel කළා');
+     setStatus('Export එක cancel කළා. වැඩේ save වෙලා තියෙනවා.');res(false);return}
+    const blob=new Blob(chunks,{type:isMp4?'video/mp4':'video/webm'});
+    chunks.length=0;
+    if(blob.size<20000){setStage('export-failed','⚠ Export file එක හිස් වුණා');
+     setStatus('⚠ Export file එක හිස් වුණා. ආයෙත් EXPORT ඔබන්න.');res(false);return}
+    setStage('saving','💾 Video එක save කරනවා…',98);
+    const where=await saveBlob(blob,'akmeemana-cinematic-video.'+ext);
+    setStage('done','✅ Video එක හැදුණා!',100,true);
+    setStatus('✅ Video එක හැදුණා! '+where+' එකේ akmeemana-cinematic-video.'+
+     ext+' ('+(blob.size/1048576).toFixed(1)+' MB)');
+    showAutoDone(ext,blob.size);res(true);
+   }catch(e){console.warn(e);res(false)}
+   finally{if(audioCtx)audioCtx.close().catch(()=>{})}}});
+  $('expCancel').onclick=()=>{exportCancel=true;pause();
+   if(recorder.state!=='inactive')recorder.stop()};
+  seekTo(0);drawAt(0);
+  await new Promise(r=>setTimeout(r,300));
+  recorder.start(500);
+  await new Promise(r=>setTimeout(r,200));
+  play();
+  const tick=()=>{if(!exporting)return;
+   const now=performance.now();
+   /* watchdog: degrade effects instead of crashing */
+   if(now-lastWatch>1500){lastWatch=now;
+    const pressure=memPressure(),frameMs=window.__frameMs||0;
+    if((pressure>.72||frameMs>90)&&degraded<3){degraded++;
+     fxScale=Math.max(.12,fxScale*.55);
+     if(degraded>=2){fx.fxStars=false;fx.fxRays=false;fx.fxGrain=false}
+     if(degraded>=3){fx.fxShine=false;fx.fxLaser=false;_blurCache32.clear()}
+     setStage('export','🎬 Export කරනවා… (phone එකට සැහැල්ලු කළා)');
+     console.warn('watchdog degrade',degraded,pressure,frameMs)}}
+   const p=clamp(playT/tot,0,1);
+   $('expFill').style.width=(64+p*34)+'%';
+   const el=(now-t0)/1000,rem=p>0.01?el/p-el:tot;
+   $('expInfo').textContent=Math.round(p*100)+'% · ගත වුණා '+fmtT(el)+
+    ' · ඉතුරු ~'+fmtT(rem)+' · '+ext.toUpperCase()+' · '+
+    canvas.width+'p30';
+   const cur=itemAt(playT);
+   $('expScene').textContent=cur?('දැන්: '+cur.item.name):'';
+   if(playT>=tot-0.03&&!playing){
+    setTimeout(()=>{try{recorder.requestData()}catch(e){}
+     setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop()},450)},350);
+    return}
+   if(exportCancel)return;requestAnimationFrame(tick)};
+  tick();await done;
+ }catch(e){console.warn('export error',e);exporting=false;
+  $('exportModal').style.display='none';
+  setStage('export-failed','⚠ Export එකේ ප්‍රශ්නයක් — වැඩේ save වෙලා තියෙනවා, ආයෙත් EXPORT ඔබන්න');
+  setStatus('⚠ Export එකේ ප්‍රශ්නයක් ආවා. වැඩේ save වෙලා තියෙනවා — ආයෙත් EXPORT ඔබන්න.');
+  if(SAFE_ANDROID)showPreviewReady();
+ }finally{exporting=false;setPreviewSize();drawAt(playT);saveWork()}
+};
+if($('exportBtn'))$('exportBtn').onclick=()=>exportVideo(false);
+if($('exportBtn2'))$('exportBtn2').onclick=()=>exportVideo(false);
+/* init safe defaults + crash-stage diagnostics */
+applySafeDefaults();setPreviewSize();drawAt(playT);
+(function(){
+ const ps=prevStage();
+ if(ps&&!ps.done&&['analyse','timeline','export','saving'].includes(ps.stage)){
+  setTimeout(()=>{
+   setStatus('♻ වැඩේ save වෙලා තියෙනවා. කලින් නතර වුණේ: '+ps.label+
+    ' — data folder එක ආයෙත් select කරලා AUTO/EXPORT ඔබන්න.');
+   const b=$('stageBanner');if(b)b.textContent='♻ කලින් නතර වුණේ: '+ps.label;
+  },900)}
+ if(SAFE_ANDROID){
+  const sub=$('autoSub');
+  if(sub)sub.innerHTML='Data select කරලා AUTO ඔබන්න. මුලින් <b>preview</b> එක හැදෙනවා, ඊට පස්සේ ඔයා <b>EXPORT</b> ඔබපුවම video එක හැදෙනවා. Phone එක close නොවෙන්න stages වෙන් කරලා තියෙන්නේ.';
+ }
+})();
+
 </script></body></html>
