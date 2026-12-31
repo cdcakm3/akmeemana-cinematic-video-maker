@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.31.4",
-  "appVersion": "3.3.1",
-  "minAppVersion": "3.3.1",
-  "notesSi": "v3.3.1 Documentary polish: Storyboard workflow එක UI එකේ පේනවා (Script → References → Scenes → Animation → Sound → Export), scene list එක data chapters වලින්. Photos layered cutout parallax (2.5D depth, torn-edge paper frame, tape/pin, halftone), infinite camera movement (camera එක නවතින්නේ නැහැ, scenes එක 3D space එකක flow වෙනවා), graphic extension (mirrored edge fill), depth of field focus pull, bold typography tracking, mask/track-matte reveals, room tone + chart/award synced hits + music ducking, final effects (grain/vignette/chromatic/light leak). Smart text input එකට අදාළව විතරයි, voice-over නැහැ. Vox style: annotation rings/arrows, source caption (input එකෙන් විතරයි), yellow highlight, punchy cuts. In-world text perspective එකත් එක්ක camera එකත් එක්ක move වෙනවා.",
+  "settingsVersion": "2026.12.31.5",
+  "appVersion": "3.3.2",
+  "minAppVersion": "3.3.2",
+  "notesSi": "v3.3.2 Pro Colour Grade: DaVinci node pipeline එකෙන් grade වෙනවා — 1 Levels/exposure (shot matching, S-curve, highlight rolloff, shadow lift), 2 White Balance (clip එකින් එක cast එක neutral කරනවා), 3 Creative Look (LUT/power grade presets: Documentary Pro default, Teal-Gold, Warm Film, Clean Broadcast, Moody + intensity slider), 4 Colour Contrast (teal shadows / gold highlights, 60/30/10 colour design: 60% deep teal-charcoal, 30% warm skin/earth, 10% gold accent), 5 Skin Protection (skin orange/green වෙන්නේ නැහැ), 6 Sharpening + halation/bloom, 7 Vignette + fine grain. Editor එකේ node chain එකයි hold කරලා Before/After compare එකයි තියෙනවා. Preview එකෙයි offline export එකෙයි එකම grade එක. Smart text input එකට අදාළව විතරයි, voice-over නැහැ, slides as-is නැහැ. Reference gaps: saturation vignette + lum-vs-sat colour density, per-chapter colour intent, two-music ambient→epic constant-power crossfade (music-ambient / music-epic files), whoosh low-pass −14dB, Style Lock + Ambient Lock panel, map border/highlight sweep, floating documents, blueprint, smoke/ink/page-turn transitions, subtle rain/birds, puppet micro-sway. 3D documentary transitions: Infinite Portal Loop, 2.5D Parallax Projection, Shutter Reveal, Track Matte Match Cut, Foreground Blur Divider — AUTO rotation එකේ tasteful විදියට. Editing Style Skill: grade+transitions+text+speed style එක නමක් දාලා save/load කරන්න පුළුවන්. Per-scene Regenerate/Fix button එකෙන් එක scene එකක් විතරක් හදනවා, අනිත් timeline එක වෙනස් වෙන්නේ නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": false,

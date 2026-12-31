@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.3.1';
+const W=1920,H=1080,APP_VERSION='3.3.2';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -1437,10 +1437,13 @@ function bcSfx(kind){
    bp.frequency.setValueAtTime(320,now);
    bp.frequency.exponentialRampToValueAtTime(2600,now+.34);
    bp.frequency.exponentialRampToValueAtTime(420,now+.72);
+   const lp=ac.createBiquadFilter();lp.type='lowpass';
+   lp.frequency.value=1800; /* tamed whoosh, Premiere-style */
    const g=ac.createGain();g.gain.setValueAtTime(0,now);
-   g.gain.linearRampToValueAtTime(kind==='whip'?.55:.38,now+.3);
+   g.gain.linearRampToValueAtTime(kind==='whip'?.30:.20,now+.3); /* ≈ -14 dB */
    g.gain.exponentialRampToValueAtTime(.001,now+.78);
-   src.connect(bp);bp.connect(g);g.connect(out);src.start(now);src.stop(now+.85);
+   src.connect(bp);bp.connect(lp);lp.connect(g);g.connect(out);
+   src.start(now);src.stop(now+.85);
   }else if(kind==='impact'){
    const o=ac.createOscillator(),g=ac.createGain();
    o.type='sine';o.frequency.setValueAtTime(148,now);
@@ -5654,12 +5657,17 @@ async function encodeMusicOffline(muxer,totSec){
   const cfg={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:160000};
   const sup=await AudioEncoder.isConfigSupported(cfg);
   if(!sup||!sup.supported)return 'unsupported';
-  let decoded=null;
+  let decoded=null,epicDecoded=null;
   if(ma&&ma.src){try{
    const buf=await(await fetch(ma.src)).arrayBuffer();
    const probe=new(window.AudioContext||window.webkitAudioContext)();
    decoded=await probe.decodeAudioData(buf);probe.close().catch(()=>{});
   }catch(e){console.warn('music decode failed, SFX only',e)}}
+  if(window.__epicMusicUrl){try{
+   const buf=await(await fetch(window.__epicMusicUrl)).arrayBuffer();
+   const probe=new(window.AudioContext||window.webkitAudioContext)();
+   epicDecoded=await probe.decodeAudioData(buf);probe.close().catch(()=>{});
+  }catch(e){console.warn('epic music decode failed',e)}}
   const sr=48000,len=Math.ceil(totSec*sr);
   const off=new OfflineAudioContext(2,len,sr);
   const sfxEvents=(window.__docSfxEvents?window.__docSfxEvents():[])
@@ -5680,6 +5688,23 @@ async function encodeMusicOffline(muxer,totSec){
      g.gain.setValueAtTime(vol*.42,Math.max(t0+.12,t1-.25));
      g.gain.linearRampToValueAtTime(vol,t1)}catch(err){}});
    src.connect(g);g.connect(off.destination);src.start();
+   /* two-music: ambient -> epic constant-power crossfade at climax */
+   const xf=(window.__musicCrossfade332?window.__musicCrossfade332(0):null);
+   if(xf&&totSec>8){
+    const N=33,ambCurve=new Float32Array(N),epiCurve=new Float32Array(N);
+    for(let i=0;i<N;i++){const pp=i/(N-1);
+     ambCurve[i]=vol*Math.cos(pp*Math.PI/2);
+     epiCurve[i]=vol*Math.sin(pp*Math.PI/2)}
+    try{g.gain.cancelScheduledValues(xf.start);
+     g.gain.setValueCurveAtTime(ambCurve,xf.start,xf.end-xf.start)}catch(e){}
+    if(epicDecoded){
+     const esrc=off.createBufferSource();esrc.buffer=epicDecoded;esrc.loop=true;
+     const eg=off.createGain();eg.gain.value=0;
+     try{eg.gain.setValueCurveAtTime(epiCurve,xf.start,xf.end-xf.start);
+      eg.gain.setValueAtTime(vol,Math.min(totSec,xf.end))}catch(e){}
+     esrc.connect(eg);eg.connect(off.destination);esrc.start();
+    }
+   }
   }
   /* documentary sound design, rendered offline at exact times */
   if(sfxEvents.length){
@@ -5707,7 +5732,7 @@ async function encodeMusicOffline(muxer,totSec){
     g.gain.exponentialRampToValueAtTime(.001,t0+dur);
     o.connect(g);g.connect(out);o.start(t0);o.stop(t0+dur+.05)};
    sfxEvents.forEach(e=>{const t0=e.t;
-    if(e.kind==='whoosh'||e.kind==='whip')noise(t0,.8,'bandpass',320,2400,.30);
+    if(e.kind==='whoosh'||e.kind==='whip')noise(t0,.8,'lowpass',520,1800,.13); /* low-pass, ≈-14dB */
     else if(e.kind==='impact'){tone(t0,1,'sine',148,46,.55);
      noise(t0,.5,'lowpass',900,null,.22)}
     else if(e.kind==='paper'){noise(t0,.55,'highpass',1800,null,.30);
@@ -7044,6 +7069,900 @@ buildTimelineAuto=function(){
  });
  if(typeof renderTimeline==='function')renderTimeline();
  sb331Render()};
+
+/* ================================================================
+   v3.3.2 — PRO COLOUR GRADE (DaVinci-style node pipeline)
+   References: 5 colour-grading tricks (60/30/10 colour rule,
+   colour intention, power grades/LUTs) + DaVinci node process.
+   Grade runs as an ordered node chain, identical in preview and
+   offline frame-by-frame export:
+     1 Levels / exposure   (shot matching, S-curve, rolloff)
+     2 White balance       (per-shot cast estimate -> neutral)
+     3 Creative look       (LUT-style power-grade presets)
+     4 Colour contrast     (teal shadows / gold highlights,
+                            60% teal-charcoal base, 30% warm
+                            skin/earth, 10% gold accent)
+     5 Skin protection     (selective saturation restraint,
+                            warm soft-light, no orange/green skin)
+     6 Sharpening          (subtle unsharp overlay + halation)
+     7 Vignette + grain    (fine deterministic grain)
+   Editor shows the node chain + hold-to-compare before/after.
+   ================================================================ */
+const GRADE332={preset:'docpro',intensity:1,before:false};
+try{const g=JSON.parse(localStorage.getItem('akmeemanaGrade332')||'null');
+ if(g){GRADE332.preset=g.preset||'docpro';
+  GRADE332.intensity=clamp(Number(g.intensity??1),0,1.5)}}catch(e){}
+const GRADE_PRESETS332={
+ docpro:{label:'🎥 Documentary Pro',exp:1.00,con:1.10,sat:1.04,sepia:.10,hue:-4,
+  shadow:[7,42,48],shadowA:.34,high:[255,196,92],highA:.20,skin:.10,
+  bloom:.10,sharp:.16,vig:.34,grain:.035},
+ tealgold:{label:'🟦🟧 Teal-Gold',exp:1.01,con:1.14,sat:1.12,sepia:.14,hue:-8,
+  shadow:[4,54,66],shadowA:.42,high:[255,178,64],highA:.26,skin:.08,
+  bloom:.12,sharp:.17,vig:.38,grain:.03},
+ warmfilm:{label:'🎞 Warm Film',exp:1.03,con:1.05,sat:.96,sepia:.30,hue:-10,
+  shadow:[38,24,12],shadowA:.26,high:[255,205,130],highA:.24,skin:.14,
+  bloom:.14,sharp:.10,vig:.30,grain:.055},
+ cleanbroadcast:{label:'📺 Clean Broadcast',exp:1.04,con:1.04,sat:1.02,sepia:.02,hue:0,
+  shadow:[16,34,52],shadowA:.16,high:[255,226,170],highA:.10,skin:.06,
+  bloom:.05,sharp:.20,vig:.18,grain:.012},
+ moody:{label:'🌑 Moody',exp:.94,con:1.18,sat:.88,sepia:.06,hue:4,
+  shadow:[5,20,30],shadowA:.48,high:[232,196,140],highA:.12,skin:.07,
+  bloom:.07,sharp:.14,vig:.50,grain:.05},
+ /* legacy looks kept, routed through the same node chain */
+ cinematic:{label:'🎬 Cinematic Teal-Gold',exp:1.00,con:1.12,sat:1.08,sepia:.12,hue:-5,
+  shadow:[6,48,56],shadowA:.36,high:[255,190,80],highA:.22,skin:.09,
+  bloom:.11,sharp:.16,vig:.36,grain:.035},
+ golden:{label:'🏆 Golden',exp:1.04,con:1.08,sat:1.16,sepia:.28,hue:-12,
+  shadow:[44,28,8],shadowA:.24,high:[255,196,84],highA:.30,skin:.12,
+  bloom:.15,sharp:.13,vig:.30,grain:.03},
+ goldenhour:{label:'🌇 Golden Hour',exp:1.05,con:1.06,sat:1.18,sepia:.32,hue:-14,
+  shadow:[48,26,10],shadowA:.22,high:[255,170,76],highA:.32,skin:.13,
+  bloom:.16,sharp:.12,vig:.28,grain:.03},
+ warm:{label:'🌅 Warm',exp:1.03,con:1.05,sat:1.10,sepia:.26,hue:-8,
+  shadow:[40,24,12],shadowA:.22,high:[255,190,110],highA:.24,skin:.13,
+  bloom:.12,sharp:.11,vig:.26,grain:.035},
+ vivid:{label:'🌈 Vivid',exp:1.02,con:1.10,sat:1.34,sepia:0,hue:0,
+  shadow:[8,40,54],shadowA:.20,high:[255,214,120],highA:.14,skin:.05,
+  bloom:.08,sharp:.18,vig:.24,grain:.02},
+ cool:{label:'❄ Cool',exp:1.02,con:1.06,sat:1.00,sepia:0,hue:12,
+  shadow:[8,36,70],shadowA:.34,high:[170,214,255],highA:.14,skin:.04,
+  bloom:.07,sharp:.16,vig:.30,grain:.025},
+ film:{label:'🎞 Film / Retro',exp:1.02,con:1.06,sat:.90,sepia:.24,hue:-6,
+  shadow:[34,26,16],shadowA:.24,high:[255,220,160],highA:.18,skin:.11,
+  bloom:.12,sharp:.09,vig:.34,grain:.06},
+ vintage:{label:'📷 Vintage',exp:1.05,con:.96,sat:.78,sepia:.44,hue:-8,
+  shadow:[48,36,20],shadowA:.22,high:[255,228,180],highA:.20,skin:.10,
+  bloom:.14,sharp:.07,vig:.40,grain:.07},
+ mono:{label:'⬛ Black & White',exp:1.01,con:1.16,sat:0,sepia:0,hue:0,
+  shadow:[10,12,16],shadowA:.30,high:[255,255,255],highA:.10,skin:0,
+  bloom:.06,sharp:.18,vig:.42,grain:.05},
+ airy:{label:'☀ Bright Airy',exp:1.10,con:.95,sat:1.02,sepia:.04,hue:-2,
+  shadow:[40,70,84],shadowA:.12,high:[255,238,200],highA:.18,skin:.08,
+  bloom:.13,sharp:.12,vig:.14,grain:.015},
+ neon:{label:'🌃 Neon Night',exp:.98,con:1.16,sat:1.42,sepia:.04,hue:16,
+  shadow:[16,8,54],shadowA:.38,high:[255,90,200],highA:.16,skin:.03,
+  bloom:.16,sharp:.17,vig:.42,grain:.03},
+ tealorange:{label:'🟦🟧 Teal-Orange',exp:1.01,con:1.14,sat:1.18,sepia:.12,hue:-9,
+  shadow:[4,54,66],shadowA:.40,high:[255,170,70],highA:.27,skin:.08,
+  bloom:.12,sharp:.17,vig:.36,grain:.03},
+ original:{label:'Original',exp:1,con:1,sat:1,sepia:0,hue:0,
+  shadow:[0,0,0],shadowA:0,high:[255,255,255],highA:0,skin:0,
+  bloom:0,sharp:0,vig:0,grain:0}};
+GRADE_PRESETS332.none=GRADE_PRESETS332.original;
+Object.assign(GRADES,{docpro:'🎥 Documentary Pro',tealgold:'🟦🟧 Teal-Gold',
+ warmfilm:'🎞 Warm Film',cleanbroadcast:'📺 Clean Broadcast',moody:'🌑 Moody'});
+const GRADE_NODES332=['1 Levels','2 White Balance','3 Creative Look',
+ '4 Colour Contrast','5 Skin','6 Sharpen','7 Vignette+Grain'];
+function gradePreset332(it){
+ const key=(it&&it.grade)||GRADE332.preset;
+ return GRADE_PRESETS332[key]||GRADE_PRESETS332.docpro}
+function gradeIntensity332(it){
+ return clamp(Number(it&&it.gradeIntensity!==undefined?
+  it.gradeIntensity:GRADE332.intensity),0,1.5)}
+const mix332=(base,target,k)=>base+(target-base)*k;
+
+/* ---- Node 1+2 analysis: shot matching / normalization ----
+   Sample a small frame: exposure from median luminance, contrast
+   from percentile spread (S-curve strength), white balance from
+   near-neutral pixels, saturation + skin-pixel share for Node 5.
+   Mixed phone clips are pulled toward one consistent baseline. */
+function normalizeMedia332(m,force){
+ if(!m||!m.el)return null;
+ if(m.gradeNorm&&!force)return m.gradeNorm;
+ const el=m.el,w=el.videoWidth||el.naturalWidth||el.width||0,
+       h=el.videoHeight||el.naturalHeight||el.height||0;
+ if(!w||!h||(el.videoWidth&&el.readyState<2))return m.gradeNorm||null;
+ try{
+  const c=document.createElement('canvas');c.width=96;c.height=54;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(el,0,0,96,54);
+  const d=g.getImageData(0,0,96,54).data;
+  const hist=new Float64Array(256);
+  let sr=0,sg=0,sb=0,n=0,ssat=0,skin=0;
+  let nr=0,ng=0,nb=0,nn=0; /* near-neutral pixels for WB */
+  for(let i=0;i<d.length;i+=4){
+   const r=d[i],gg=d[i+1],b=d[i+2];
+   const lum=.2126*r+.7152*gg+.0722*b;
+   hist[clamp(Math.round(lum),0,255)]++;
+   sr+=r;sg+=gg;sb+=b;n++;
+   const mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);
+   ssat+=mx? (mx-mn)/mx:0;
+   if(mx-mn<26&&lum>36&&lum<235){nr+=r;ng+=gg;nb+=b;nn++}
+   if(r>95&&gg>40&&b>20&&r>gg&&gg>b&&r-b>15&&mx-mn>15)skin++;
+  }
+  if(!n)return null;
+  const pct=p=>{let acc=0;const target=n*p;
+   for(let i=0;i<256;i++){acc+=hist[i];if(acc>=target)return i}return 255};
+  const p2=pct(.02),p50=pct(.50),p98=pct(.98);
+  const mean=(sr+sg+sb)/(3*n);
+  if(mean<5&&el.videoWidth)return m.gradeNorm||null; /* black frame: retry later */
+  /* exposure: median toward documentary baseline, gentle only */
+  const exposure=clamp(Math.pow(112/Math.max(p50,18),.42),.86,1.20);
+  /* contrast: narrow histogram gets S-curve, already-wide eases off
+     (highlight rolloff / shadow lift come from overlay nodes) */
+  const spread=Math.max(24,p98-p2);
+  const contrast=clamp(Math.pow(205/spread,.20),.94,1.13);
+  /* white balance gains toward neutral (skin-heavy shots: gentler) */
+  const skinRatio=skin/n;
+  const wr=nn>80?nr/nn:sr/n,wg=nn>80?ng/nn:sg/n,wb=nn>80?nb/nn:sb/n;
+  const gray=(wr+wg+wb)/3||1;
+  const wbStrength=skinRatio>.16?.55:.85;
+  const gainR=clamp(1+(gray/Math.max(wr,8)-1)*wbStrength,.86,1.16);
+  const gainG=clamp(1+(gray/Math.max(wg,8)-1)*wbStrength,.90,1.10);
+  const gainB=clamp(1+(gray/Math.max(wb,8)-1)*wbStrength,.84,1.18);
+  /* saturation: restrain oversaturated, lift flat footage a touch */
+  const avgSat=ssat/n;
+  const sat=clamp(Math.pow(.34/Math.max(avgSat,.06),.22),.86,1.14);
+  m.gradeNorm={exposure:+exposure.toFixed(3),contrast:+contrast.toFixed(3),
+   sat:+sat.toFixed(3),gainR:+gainR.toFixed(3),gainG:+gainG.toFixed(3),
+   gainB:+gainB.toFixed(3),skinRatio:+skinRatio.toFixed(3),
+   p2,p50,p98,mean:+mean.toFixed(1),avgSat:+avgSat.toFixed(3)};
+  return m.gradeNorm;
+ }catch(e){return m.gradeNorm||null}}
+function normalizeAll332(force){
+ [...images,...videos,...(awardClip?[awardClip]:[])]
+  .forEach(m=>{try{normalizeMedia332(m,force)}catch(e){}})}
+const _analyseAllPrev332=analyseAllMedia;
+analyseAllMedia=async function(onStage){
+ const out=await _analyseAllPrev332(onStage);
+ normalizeAll332(true);return out};
+
+/* ---- Nodes 1-3 in the per-media filter: levels/exposure,
+   white-balance approximation, creative look. Skin protection
+   caps saturation so skin never goes orange/green. ---- */
+const _gradeFilterPrev332=gradeFilter;
+gradeFilter=function(it){
+ const bright=(it.bright??100)/100,con0=(it.contrast??100)/100,
+       sat0=(it.sat??100)/100;
+ if(GRADE332.before)
+  return `brightness(${bright}) contrast(${con0}) saturate(${sat0})`;
+ const P=gradePreset332(it),k=gradeIntensity332(it);
+ const m=mediaOf(it);
+ const norm=m?(m.gradeNorm||normalizeMedia332(m)):null;
+ const nExp=norm?mix332(1,norm.exposure,.9):1;
+ const nCon=norm?mix332(1,norm.contrast,.9):1;
+ let nSat=norm?mix332(1,norm.sat,.85):1;
+ if(norm&&norm.skinRatio>.12)nSat=Math.min(nSat,1.02); /* Node 5 */
+ /* WB cast -> sepia/hue approximation; exact tint in overlay */
+ let wbSepia=0,wbHue=0;
+ if(norm){
+  wbSepia=clamp((norm.gainR-1)*.55+(1-norm.gainB)*.35,-.10,.16);
+  wbHue=clamp((norm.gainB-norm.gainR)*36+(norm.gainG-1)*-30,-9,9);
+ }
+ const exp=nExp*mix332(1,P.exp,k)*bright;
+ const con=nCon*mix332(1,P.con,k)*con0;
+ let sat=nSat*mix332(1,P.sat,k)*sat0;
+ if(norm&&norm.skinRatio>.16)sat=Math.min(sat,1.10); /* skin cap */
+ const sepia=clamp(mix332(0,P.sepia,k)+wbSepia,0,.7);
+ const hue=mix332(0,P.hue,k)+wbHue;
+ return `brightness(${exp.toFixed(3)}) contrast(${con.toFixed(3)}) `+
+  `saturate(${sat.toFixed(3)}) sepia(${sepia.toFixed(3)}) `+
+  `hue-rotate(${hue.toFixed(1)}deg)`};
+
+/* ---- Nodes 2/4/5 overlays, cached per preset+intensity+WB ----
+   60/30/10: teal-charcoal shadows dominate, warm skin/earth
+   midtones support, gold highlights are the small accent. ---- */
+const _gradeOverlayCache332=new Map();
+function gradeLayer332(key,paint){
+ let c=_gradeOverlayCache332.get(key);
+ if(c)return c;
+ if(_gradeOverlayCache332.size>48)_gradeOverlayCache332.clear();
+ c=document.createElement('canvas');c.width=480;c.height=270;
+ paint(c.getContext('2d'));
+ _gradeOverlayCache332.set(key,c);return c}
+const rgba332=(rgb,a)=>`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+const _filterOverlayPrev332=filterOverlay31;
+filterOverlay31=function(it){
+ if(GRADE332.before)return;
+ const key=(it&&it.grade)||GRADE332.preset;
+ if(!GRADE_PRESETS332[key]){_filterOverlayPrev332(it);return}
+ const P=gradePreset332(it),k=gradeIntensity332(it);
+ if(k<=0)return;
+ const m=mediaOf(it),norm=m?m.gradeNorm:null;
+ const wbKey=norm?`${Math.round(norm.gainR*40)}_${Math.round(norm.gainG*40)}_${Math.round(norm.gainB*40)}`:'x';
+ const skinBoost=norm&&norm.skinRatio>.10?1.35:1;
+ /* Nodes 2+4+5 baked into ONE cached overlay (performance):
+    WB correction tint, teal shadows, gold highlights, skin warmth */
+ const layer=gradeLayer332(`cc${key}${Math.round(k*20)}${wbKey}${skinBoost>1?'s':''}`,g=>{
+  if(norm){ /* Node 2 white balance */
+   const r=clamp(128*norm.gainR,0,255)|0,
+         gg=clamp(128*norm.gainG,0,255)|0,
+         b=clamp(128*norm.gainB,0,255)|0;
+   g.fillStyle=`rgba(${r},${gg},${b},.30)`;g.fillRect(0,0,480,270)}
+  /* Node 4 colour contrast: teal shadows, 60% base + shadow lift */
+  let gr=g.createLinearGradient(0,270,0,40);
+  gr.addColorStop(0,rgba332(P.shadow,P.shadowA*k));
+  gr.addColorStop(.55,rgba332(P.shadow,P.shadowA*k*.38));
+  gr.addColorStop(1,rgba332(P.shadow,0));
+  g.fillStyle=gr;g.fillRect(0,0,480,270);
+  g.fillStyle=rgba332(P.shadow,.05*k);g.fillRect(0,196,480,74);
+  /* Node 5 skin protection: warm earth midtones, 30% */
+  if(P.skin>0){
+   gr=g.createRadialGradient(240,138,30,240,140,300);
+   gr.addColorStop(0,`rgba(255,190,140,${P.skin*k*skinBoost})`);
+   gr.addColorStop(1,'rgba(255,190,140,0)');
+   g.fillStyle=gr;g.fillRect(0,0,480,270)}
+  /* Node 4 gold highlights, 10% accent + rolloff */
+  gr=g.createRadialGradient(240,42,20,240,90,330);
+  gr.addColorStop(0,rgba332(P.high,P.highA*k));
+  gr.addColorStop(.6,rgba332(P.high,P.highA*k*.35));
+  gr.addColorStop(1,rgba332(P.high,0));
+  g.fillStyle=gr;g.fillRect(0,0,480,270)});
+ ctx.save();ctx.globalCompositeOperation='overlay';
+ ctx.drawImage(layer,0,0,W,H);ctx.restore()};
+
+/* ---- Nodes 6+7: halation/bloom + subtle sharpening, then
+   vignette + fine grain. Quarter-res snapshot = performance-safe,
+   deterministic, same in preview and offline export. ---- */
+const _gradeSnap332=document.createElement('canvas');
+_gradeSnap332.width=480;_gradeSnap332.height=270;
+const _gradeBloom332=document.createElement('canvas');
+_gradeBloom332.width=480;_gradeBloom332.height=270;
+const _gradeSharp332=document.createElement('canvas');
+_gradeSharp332.width=480;_gradeSharp332.height=270;
+const _drawAtPrev332=drawAt;
+drawAt=function(t){
+ _drawAtPrev332(t);
+ if(GRADE332.before||!timeline.length)return;
+ const cur=itemAt(t),it=cur?cur.item:null;
+ const P=gradePreset332(it),k=gradeIntensity332(it);
+ if(k<=0)return;
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+ ctx.globalAlpha=1;ctx.filter='none';
+ const lowPreview=(typeof LOW_END!=='undefined'&&LOW_END&&!exporting);
+ try{
+  const g=_gradeSnap332.getContext('2d');
+  g.drawImage(canvas,0,0,480,270);
+  ctx.save();
+  if(P.bloom>0&&!lowPreview){ /* halation baked at quarter res */
+   const bg=_gradeBloom332.getContext('2d');
+   bg.save();bg.filter='blur(7px) brightness(1.22) saturate(1.10) sepia(.18)';
+   bg.drawImage(_gradeSnap332,0,0);bg.restore();
+   ctx.globalCompositeOperation='screen';
+   ctx.globalAlpha=P.bloom*k;
+   ctx.drawImage(_gradeBloom332,0,0,W,H);
+  }
+  if(P.sharp>0&&!lowPreview){ /* unsharp baked at quarter res */
+   const sg=_gradeSharp332.getContext('2d');
+   sg.save();sg.filter='contrast(1.38) brightness(1.015)';
+   sg.drawImage(_gradeSnap332,0,0);sg.restore();
+   ctx.globalCompositeOperation='overlay';
+   ctx.globalAlpha=P.sharp*k;
+   ctx.drawImage(_gradeSharp332,0,0,W,H);
+  }
+  ctx.restore();ctx.filter='none';
+ }catch(e){}
+ /* Node 7: vignette (cached) + fine grain */
+ if(P.vig>0){
+  const key=(it&&it.grade)||GRADE332.preset;
+  const vig=gradeLayer332(`vig${key}${Math.round(k*20)}`,g=>{
+   const gr=g.createRadialGradient(240,132,120,240,135,330);
+   gr.addColorStop(0,'rgba(2,10,14,0)');
+   gr.addColorStop(.72,`rgba(2,10,14,${P.vig*k*.42})`);
+   gr.addColorStop(1,`rgba(2,10,14,${P.vig*k})`);
+   g.fillStyle=gr;g.fillRect(0,0,480,270)});
+  ctx.save();ctx.drawImage(vig,0,0,W,H);ctx.restore();
+ }
+ if(P.grain>0&&typeof docGrain==='function')
+  docGrain(t,P.grain*k);
+ if(typeof updateTransport==='function')updateTransport(t)};
+
+/* documentary grade pass respects before/after compare */
+const _docGradePrev332=docGrade;
+docGrade=function(t){if(GRADE332.before)return;_docGradePrev332(t)};
+
+/* ---- defaults: AUTO timeline gets Documentary Pro + shot match ---- */
+function applyGrade332(preset,intensity){
+ GRADE332.preset=preset;GRADE332.intensity=clamp(intensity,0,1.5);
+ try{localStorage.setItem('akmeemanaGrade332',
+  JSON.stringify({preset:GRADE332.preset,intensity:GRADE332.intensity}))}catch(e){}
+ timeline.forEach(it=>{it.grade=preset;it.gradeIntensity=GRADE332.intensity});
+}
+const _buildAutoPrev332=buildTimelineAuto;
+buildTimelineAuto=function(){
+ _buildAutoPrev332();
+ normalizeAll332(false);
+ timeline.forEach(it=>{it.grade=GRADE332.preset;
+  it.gradeIntensity=GRADE332.intensity});
+ if(typeof renderTimeline==='function')renderTimeline();
+ if(typeof renderProps==='function')renderProps()};
+const _applyTemplatePrev332=applyTemplate;
+applyTemplate=function(name){
+ _applyTemplatePrev332(name);
+ const preset={doc:'docpro',gala:'warmfilm',epic:'tealgold',
+  clean:'cleanbroadcast'}[name]||'docpro';
+ applyGrade332(preset,GRADE332.intensity);
+ drawAt(playT);saveWork()};
+
+/* ---- persistence ---- */
+const _collectWorkPrev332=collectWork;
+collectWork=function(){const w=_collectWorkPrev332();
+ w.grade332={preset:GRADE332.preset,intensity:GRADE332.intensity};return w};
+const _applyWorkPrev332=applyWork;
+applyWork=function(w,quiet){
+ if(w&&w.grade332){GRADE332.preset=w.grade332.preset||'docpro';
+  GRADE332.intensity=clamp(Number(w.grade332.intensity??1),0,1.5)}
+ _applyWorkPrev332(w,quiet)};
+
+/* ---- editor: node chain, LUT presets, intensity, before/after ---- */
+const _renderPropsPrev332=renderProps;
+renderProps=function(){
+ _renderPropsPrev332();
+ const it=timeline.find(x=>x.id===selectedId),box=$('props');
+ if(!it||!box)return;
+ const m=mediaOf(it),norm=m?(m.gradeNorm||normalizeMedia332(m)):null;
+ const presetKeys=['docpro','tealgold','warmfilm','cleanbroadcast','moody'];
+ const div=document.createElement('div');
+ div.innerHTML=`
+  <h3 style="margin-top:16px">🎨 Pro Colour Grade — Node Pipeline</h3>
+  <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0">
+   ${GRADE_NODES332.map((n,i)=>`<span style="padding:5px 8px;border-radius:8px;font-size:12px;font-weight:800;color:${i<2?'#a5f3fc':i<4?'#ffe9a8':'#fecaca'};background:rgba(7,52,60,.85);border:1px solid rgba(212,175,55,.55)">${n}</span>${i<6?'<span style="color:#d4af37;font-weight:900">→</span>':''}`).join('')}
+  </div>
+  <p class="small">60/30/10 colour design: 60% deep teal-charcoal base · 30% warm skin/earth · 10% gold accent. Shot matching + white balance auto, clip එකින් එකට.</p>
+  <label>LUT / Power Grade preset (video එකටම)</label>
+  <select id="pGradePreset332">
+   ${presetKeys.map(k=>`<option value="${k}" ${GRADE332.preset===k?'selected':''}>${GRADE_PRESETS332[k].label}</option>`).join('')}
+  </select>
+  <label>Grade intensity <span id="pGradeIntVal332">${Math.round(GRADE332.intensity*100)}%</span></label>
+  <input type="range" id="pGradeInt332" min="0" max="150" step="5" value="${Math.round(GRADE332.intensity*100)}">
+  <button id="pBeforeAfter332" class="secondary" style="width:100%;margin-top:8px">👁 Hold — Before / After compare</button>
+  <p class="small">${norm?`Shot match: exposure ×${norm.exposure} · WB R${norm.gainR} G${norm.gainG} B${norm.gainB} · skin ${Math.round(norm.skinRatio*100)}%`:'Shot match: AUTO analyse එකෙන් පස්සේ පේනවා.'}</p>`;
+ box.appendChild(div);
+ const presetEl=$('pGradePreset332'),intEl=$('pGradeInt332');
+ if(presetEl)presetEl.oninput=presetEl.onchange=()=>{
+  applyGrade332(presetEl.value,GRADE332.intensity);
+  renderProps();drawAt(playT);saveWork()};
+ if(intEl)intEl.oninput=intEl.onchange=()=>{
+  applyGrade332(GRADE332.preset,Number(intEl.value)/100);
+  const v=$('pGradeIntVal332');
+  if(v)v.textContent=intEl.value+'%';
+  drawAt(playT);saveWork()};
+ const ba=$('pBeforeAfter332');
+ if(ba){
+  const on=e=>{e.preventDefault();GRADE332.before=true;
+   ba.textContent='👁 BEFORE (grade නැහැ) — අත අරින්න';drawAt(playT)};
+  const off=()=>{if(!GRADE332.before)return;GRADE332.before=false;
+   ba.textContent='👁 Hold — Before / After compare';drawAt(playT)};
+  ba.addEventListener('pointerdown',on);
+  ba.addEventListener('pointerup',off);
+  ba.addEventListener('pointerleave',off);
+  ba.addEventListener('pointercancel',off);
+ }};
+window.__grade332={GRADE332,GRADE_PRESETS332,GRADE_NODES332,
+ normalizeMedia332,normalizeAll332,applyGrade332};
+
+/* ================================================================
+   v3.3.2b — reference-analysis gaps (feasible subset)
+   Colour density (saturation vignette + lum-vs-sat), per-chapter
+   colour intent, Style Lock + Ambient Lock, map highlight sweep,
+   floating documents / blueprint / smoke / ink / page-turn,
+   subtle rain + birds, puppet micro-sway. Grade quality first:
+   all overlays are cached/quarter-res and deterministic.
+   ================================================================ */
+const LOCK332={style:true,ambient:true,atmosphere:true};
+try{const l=JSON.parse(localStorage.getItem('akmeemanaLock332')||'null');
+ if(l)Object.assign(LOCK332,l)}catch(e){}
+function saveLock332(){try{localStorage.setItem('akmeemanaLock332',
+ JSON.stringify(LOCK332))}catch(e){}}
+/* per-chapter emotional colour intent, inside locked palette */
+function colourIntent332(it){
+ if(!it)return{name:'Documentary',rgb:[20,70,80],a:.06};
+ if(it.kind==='award'||it.kind==='coldopen'||it.kind==='closing')
+  return{name:'Achievement — warm gold',rgb:[255,176,64],a:.13};
+ if(it.kind==='map'||it.kind==='newspaper')
+  return{name:'Archive — cool teal',rgb:[24,92,104],a:.11};
+ if(it.kind==='chart'||it.kind==='bignumber')
+  return{name:'Trust — blue-teal data',rgb:[28,84,132],a:.09};
+ if(it.kind==='image'||it.kind==='video')
+  return{name:'Human — warm earth',rgb:[255,178,110],a:.07};
+ if(it.kind==='chapter')
+  return{name:'Journey — teal to gold',rgb:[70,120,96],a:.08};
+ return{name:'Documentary',rgb:[20,70,80],a:.06}}
+/* saturation vignette + lum-vs-sat + intent tint, quarter-res */
+const _satSnap332=document.createElement('canvas');
+_satSnap332.width=480;_satSnap332.height=270;
+const _drawAtPrev332b=drawAt;
+drawAt=function(t){
+ _drawAtPrev332b(t);
+ if(GRADE332.before||!timeline.length)return;
+ const cur=itemAt(t),it=cur?cur.item:null;
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+ ctx.globalAlpha=1;ctx.filter='none';
+ /* chapter colour intent tint */
+ const intent=colourIntent332(it);
+ const tint=gradeLayer332('intent'+intent.name,g=>{
+  const gr=g.createRadialGradient(240,120,40,240,140,330);
+  gr.addColorStop(0,rgba332(intent.rgb,intent.a));
+  gr.addColorStop(1,rgba332(intent.rgb,intent.a*.25));
+  g.fillStyle=gr;g.fillRect(0,0,480,270)});
+ ctx.save();ctx.globalCompositeOperation='overlay';
+ ctx.drawImage(tint,0,0,W,H);ctx.restore();
+ /* saturation vignette: desaturate edges, subject mids stay rich;
+    lum-vs-sat: shadows/highlights desaturate via gray gradient */
+ try{
+  const g=_satSnap332.getContext('2d');
+  g.save();g.globalCompositeOperation='source-over';
+  g.filter='saturate(.28) contrast(1.02)';
+  g.drawImage(canvas,0,0,480,270);g.restore();
+  g.save();g.globalCompositeOperation='destination-in';
+  const mask=g.createRadialGradient(240,135,105,240,135,300);
+  mask.addColorStop(0,'rgba(0,0,0,0)');
+  mask.addColorStop(.62,'rgba(0,0,0,.18)');
+  mask.addColorStop(1,'rgba(0,0,0,.92)');
+  g.fillStyle=mask;g.fillRect(0,0,480,270);g.restore();
+  ctx.save();ctx.globalAlpha=.62*gradeIntensity332(it);
+  ctx.drawImage(_satSnap332,0,0,W,H);ctx.restore();
+ }catch(e){}
+ const lumSat=gradeLayer332('lumsat',g=>{
+  let gr=g.createLinearGradient(0,270,0,150);
+  gr.addColorStop(0,'rgba(128,128,128,.20)');
+  gr.addColorStop(1,'rgba(128,128,128,0)');
+  g.fillStyle=gr;g.fillRect(0,0,480,270);
+  gr=g.createLinearGradient(0,0,0,105);
+  gr.addColorStop(0,'rgba(235,235,235,.13)');
+  gr.addColorStop(1,'rgba(235,235,235,0)');
+  g.fillStyle=gr;g.fillRect(0,0,480,270)});
+ ctx.save();ctx.globalCompositeOperation='saturation';
+ ctx.drawImage(lumSat,0,0,W,H);ctx.restore();
+ if(typeof updateTransport==='function')updateTransport(t)};
+/* floating documents + blueprint + map highlight + atmosphere */
+function floatingDocs332(it,t,local){
+ const imgs=images.slice(0,4);
+ for(let i=0;i<3;i++){
+  const sway=Math.sin(local*1.15+i*2.1)*9;      /* puppet micro-sway */
+  const bob=Math.cos(local*.9+i*1.6)*13;
+  const x=300+i*660+sway,y=205+(i%2)*72+bob,w=300,h=196;
+  const inn=clamp((local-.5-i*.35)/1.1,0,1);if(inn<=0)continue;
+  ctx.save();ctx.globalAlpha=.88*inn;
+  ctx.translate(x,y);ctx.rotate(Math.sin(local*.7+i)*.035);
+  ctx.transform(1,0,Math.sin(local*1.3+i*2)*.018,1,0,0);
+  ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=26;ctx.shadowOffsetY=14;
+  ctx.fillStyle='#efe6cf';ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,8);ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  const m=imgs[i%Math.max(imgs.length,1)];
+  if(m&&m.el){ctx.save();ctx.beginPath();
+   ctx.roundRect(-w/2+16,-h/2+16,w-32,h*.58,5);ctx.clip();
+   const ew=m.el.videoWidth||m.el.naturalWidth||m.el.width||1280,
+         eh=m.el.videoHeight||m.el.naturalHeight||m.el.height||720;
+   const s=Math.max((w-32)/ew,(h*.58)/eh);
+   try{ctx.filter='sepia(.22) contrast(1.06) saturate(.9)';
+    ctx.drawImage(thumbOf(m.el),-ew*s/2,-h/2+16+(h*.58-eh*s)/2,ew*s,eh*s)}catch(e){}
+   ctx.restore();ctx.filter='none'}
+  ctx.fillStyle='rgba(70,58,34,.55)';
+  for(let r=0;r<3;r++)ctx.fillRect(-w/2+22,h*.20+r*22,(w-60)*(1-r*.18),7);
+  ctx.restore()}}
+function blueprint332(local,dur){
+ const p=clamp(local/1.4,0,1)*(1-clamp((local-dur+1.1)/1.1,0,1));
+ if(p<=0)return;
+ ctx.save();ctx.globalAlpha=.20*p;
+ ctx.strokeStyle='rgba(150,205,255,.9)';ctx.lineWidth=1.4;
+ for(let x=120;x<W-80;x+=120){ctx.beginPath();ctx.moveTo(x,90);ctx.lineTo(x,H-90);ctx.stroke()}
+ for(let y=90;y<H-60;y+=90){ctx.beginPath();ctx.moveTo(120,y);ctx.lineTo(W-120,y);ctx.stroke()}
+ ctx.globalAlpha=.75*p;ctx.lineWidth=3;
+ const bw=(W-360)*clamp(local/1.8,0,1);
+ ctx.strokeRect(180,150,bw,H-300);
+ ctx.fillStyle='rgba(190,225,255,.95)';
+ for(let i=0;i<9;i++){const x=180+i*(W-360)/8;
+  ctx.fillRect(x,132,3,18);ctx.fillRect(x,H-150,3,18)}
+ ctx.restore()}
+function mapHighlight332(local){
+ /* border draw-on around Akmeemana label + highlight-marker sweep */
+ const p=clamp((local-1.7)/1.6,0,1);if(p<=0)return;
+ ctx.save();
+ ctx.strokeStyle='rgba(255,212,0,.92)';ctx.lineWidth=5;ctx.lineCap='round';
+ const x=500,y=700,w=720,h=210,per=2*(w+h);
+ ctx.setLineDash([per]);ctx.lineDashOffset=per*(1-docCurve('whip',p));
+ ctx.beginPath();ctx.roundRect(x,y,w,h,22);ctx.stroke();ctx.setLineDash([]);
+ const sweep=clamp((local-2.4)/1.2,0,1);
+ if(sweep>0){ctx.globalAlpha=.34;ctx.fillStyle='#ffd400';
+  ctx.fillRect(540,838,620*docCurve('whip',sweep),34)}
+ ctx.restore()}
+function atmosphere332(t,local){
+ if(!LOCK332.atmosphere)return;
+ const low=(typeof LOW_END!=='undefined'&&LOW_END&&!exporting);
+ ctx.save();
+ /* subtle rain streaks, deterministic */
+ ctx.strokeStyle='rgba(190,220,255,.20)';ctx.lineWidth=2;ctx.lineCap='round';
+ const n=low?26:58;
+ for(let i=0;i<n;i++){
+  const seed=i*137.5;
+  const x=((seed+t*230)%(W+240))-120;
+  const y=((seed*2.7+t*620)%(H+160))-80;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-9,y+34);ctx.stroke()}
+ /* distant birds: small double-arc silhouettes drifting */
+ ctx.strokeStyle='rgba(8,14,22,.55)';ctx.lineWidth=3.4;
+ for(let i=0;i<5;i++){
+  const bx=((i*430+t*46)%(W+360))-180;
+  const by=150+i*46+Math.sin(t*1.4+i*2)*16;
+  const flap=Math.sin(t*7+i*1.8)*7;
+  ctx.beginPath();
+  ctx.moveTo(bx-24,by+flap);ctx.quadraticCurveTo(bx-8,by-10,bx,by);
+  ctx.quadraticCurveTo(bx+8,by-10,bx+24,by+flap);ctx.stroke()}
+ ctx.restore()}
+/* smoke / ink / page-turn transition overlays */
+function transitionFx332(it,local){
+ const td=it.transDur||1;
+ if(local>=td||!['smoke','ink','pageturn'].includes(it.transition))return;
+ const p=clamp(local/td,0,1),e=docCurve('acceldecel',p);
+ ctx.save();
+ if(it.transition==='smoke'){
+  for(let i=0;i<14;i++){
+   const x=lerp(-260,W+260,e)+Math.sin(i*2.4)*130;
+   const y=180+(i%5)*175+Math.cos(i*1.7+p*4)*46;
+   const r=150+((i*53)%170);
+   const gr=ctx.createRadialGradient(x,y,10,x,y,r);
+   const a=.30*Math.sin(p*Math.PI);
+   gr.addColorStop(0,`rgba(205,212,220,${a})`);
+   gr.addColorStop(1,'rgba(205,212,220,0)');
+   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ }else if(it.transition==='ink'){
+  const r=lerp(60,1500,docCurve('whip',p));
+  ctx.fillStyle=`rgba(4,18,26,${.88*(1-p*.72)})`;
+  ctx.beginPath();
+  for(let i=0;i<=36;i++){const a=i/36*Math.PI*2;
+   const rr=r*(1+Math.sin(a*5+p*7)*.10+Math.cos(a*3)*.07);
+   const x=960+Math.cos(a)*rr*1.25,y=540+Math.sin(a)*rr*.78;
+   i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+  ctx.closePath();ctx.fill();
+ }else{ /* page-turn: cream page sweeping with curl shadow */
+  const x=lerp(W+120,-420,e);
+  const gr=ctx.createLinearGradient(x,0,x+430,0);
+  gr.addColorStop(0,'rgba(0,0,0,.42)');
+  gr.addColorStop(.18,'rgba(244,236,214,.96)');
+  gr.addColorStop(.82,'rgba(226,214,182,.96)');
+  gr.addColorStop(1,'rgba(120,96,52,.75)');
+  ctx.fillStyle=gr;
+  ctx.beginPath();ctx.moveTo(x,40);
+  ctx.quadraticCurveTo(x+250,300,x+400,540);
+  ctx.quadraticCurveTo(x+250,800,x,1040);
+  ctx.lineTo(x+430,1040);ctx.lineTo(x+430,40);ctx.closePath();ctx.fill();
+ }
+ ctx.restore()}
+Object.assign(TRANSITIONS,{smoke:'🌫 Smoke Wipe',ink:'🖋 Ink Brush Wipe',
+ pageturn:'📄 Page Turn'});
+const _drawItemBasePrev332b=drawItemBase;
+drawItemBase=function(it,t,local){
+ _drawItemBasePrev332b(it,t,local);
+ if(!docOn())return;
+ if(it.kind==='newspaper')floatingDocs332(it,t,local);
+ if(it.kind==='chapter'){blueprint332(local,it.dur);atmosphere332(t,local)}
+ if(it.kind==='map'){mapHighlight332(local);atmosphere332(t,local)}
+ transitionFx332(it,local)};
+/* assign new transitions tastefully in AUTO */
+const _buildAutoPrev332b=buildTimelineAuto;
+buildTimelineAuto=function(){
+ _buildAutoPrev332b();
+ let n=0;
+ timeline.forEach(it=>{
+  if(it.kind==='newspaper'){it.transition='pageturn';it.transDur=1.15}
+  else if(it.kind==='map'){it.transition='ink';it.transDur=1.2}
+  else if(it.kind==='chapter'&&(n++%2===0)){it.transition='smoke';it.transDur=1.15}
+ });
+ if(typeof renderTimeline==='function')renderTimeline();
+ if(typeof renderProps==='function')renderProps()};
+/* Ambient Lock: constant room-tone character/level, or off */
+const _docSfxPrev332b=window.__docSfxEvents;
+window.__docSfxEvents=function(){
+ const ev=_docSfxPrev332b?_docSfxPrev332b():[];
+ return LOCK332.ambient?ev:ev.filter(e=>e.kind!=='roomtone')};
+/* Style Lock + Ambient Lock panel in editor */
+const _renderPropsPrev332b=renderProps;
+renderProps=function(){
+ _renderPropsPrev332b();
+ const it=timeline.find(x=>x.id===selectedId),box=$('props');
+ if(!it||!box)return;
+ const div=document.createElement('div');
+ div.innerHTML=`
+  <h3 style="margin-top:16px">🔒 Style Lock + Ambient Lock</h3>
+  <label class="chk"><input type="checkbox" id="pStyleLock332" ${LOCK332.style?'checked':''}>
+   Style Lock — එකම grade / palette / typography / transitions හැම scene එකටම</label>
+  <p class="small">Locked: ${GRADE_PRESETS332[GRADE332.preset].label} · 60/30/10 teal-charcoal / warm earth / gold · documentary typography · gold accent.<br>
+  මේ scene එකේ colour intent: <b>${colourIntent332(it).name}</b></p>
+  <label class="chk"><input type="checkbox" id="pAmbientLock332" ${LOCK332.ambient?'checked':''}>
+   Ambient Lock — එකම room-tone bed එක මුළු video එකටම, level එක වෙනස් වෙන්නේ නැහැ</label>
+  <label class="chk"><input type="checkbox" id="pAtmo332" ${LOCK332.atmosphere?'checked':''}>
+   Atmosphere — subtle rain + distant birds (map/chapter scenes)</label>`;
+ box.appendChild(div);
+ const sl=$('pStyleLock332'),al=$('pAmbientLock332'),at=$('pAtmo332');
+ if(sl)sl.onchange=()=>{LOCK332.style=sl.checked;saveLock332();
+  if(sl.checked)applyGrade332(GRADE332.preset,GRADE332.intensity);
+  drawAt(playT);saveWork()};
+ if(al)al.onchange=()=>{LOCK332.ambient=al.checked;saveLock332();
+  if(!al.checked&&typeof roomToneStop331==='function')roomToneStop331();
+  saveWork()};
+ if(at)at.onchange=()=>{LOCK332.atmosphere=at.checked;saveLock332();
+  drawAt(playT);saveWork()}};
+window.__gaps332={LOCK332,colourIntent332};
+/* ---- two-music structure: ambient build -> epic climax ----
+   Files named *music-ambient* / *music* = ambient track,
+   *music-epic* = epic track. Constant-power crossfade into the
+   award climax (or 72% point). One track only: ambient section
+   rides lower, climax section lifts — same crossfade curve. */
+window.__epicMusicUrl=null;
+const _loadFilesPrev332b=loadFiles;
+loadFiles=async function(files){
+ const list=[...(files||[])];
+ const epic=list.find(f=>/music[-_ ]?epic/i.test(f.webkitRelativePath||f.name));
+ if(epic){try{
+   if(window.__epicMusicUrl&&window.__epicMusicUrl.startsWith('blob:'))
+    URL.revokeObjectURL(window.__epicMusicUrl);
+   window.__epicMusicUrl=URL.createObjectURL(epic);
+   let ea=document.getElementById('epicMusicAudio');
+   if(!ea){ea=document.createElement('audio');ea.id='epicMusicAudio';
+    ea.loop=true;ea.preload='auto';document.body.appendChild(ea)}
+   ea.src=window.__epicMusicUrl;
+  }catch(e){}}
+ return _loadFilesPrev332b(list.filter(f=>f!==epic))};
+function musicCrossfade332(t){
+ const tot=totalDur()||1;
+ let acc=0,awardStart=tot*.72;
+ for(const it of timeline){if(it.kind==='award'){awardStart=acc;break}acc+=it.dur}
+ const x0=Math.max(0,awardStart-6),x1=Math.max(x0+1,awardStart+2);
+ const p=clamp((t-x0)/(x1-x0),0,1);
+ return{ambient:Math.cos(p*Math.PI/2),epic:Math.sin(p*Math.PI/2),
+  start:x0,end:x1}}
+const _audioAtPrev332b=audioAt;
+audioAt=function(t){
+ _audioAtPrev332b(t);
+ const ma=$('musicAudio'),ea=document.getElementById('epicMusicAudio');
+ const base=Number($('musicVol').value||.22);
+ const xf=musicCrossfade332(t);
+ if(ma&&ma.src)ma.volume=clamp(ma.volume*(ea&&ea.src?xf.ambient:(0.72+0.28*xf.epic)),0,1);
+ if(ea&&ea.src){ea.volume=clamp(base*xf.epic,0,1);
+  if(playing&&ea.paused)ea.play().catch(()=>{});
+  if(!playing&&!ea.paused)ea.pause()}};
+const _pausePrev332b=pause;
+pause=function(){_pausePrev332b();
+ const ea=document.getElementById('epicMusicAudio');
+ if(ea)ea.pause()};
+window.__musicCrossfade332=musicCrossfade332;
+
+
+/* ---- 3D documentary transitions (reference) ----
+   Infinite Portal Loop, 2.5D parallax photo depth projection,
+   Shutter Reveal, Track Matte Match Cut, Foreground Blur Divider.
+   Overlay-driven over the existing scene crossfade so preview and
+   offline export match frame-for-frame. */
+Object.assign(TRANSITIONS,{portal:'🌀 Infinite Portal Loop',
+ parallaxproj:'🧊 2.5D Parallax Projection',shutter:'🎞 Shutter Reveal',
+ matchcut:'🎯 Track Matte Match Cut',blurdivider:'🌫 Foreground Blur Divider'});
+const _transitionFxPrev332=transitionFx332;
+transitionFx332=function(it,local){
+ _transitionFxPrev332(it,local);
+ const td=it.transDur||1;
+ if(local>=td)return;
+ const p=clamp(local/td,0,1),e=docCurve('acceldecel',p);
+ ctx.save();
+ if(it.transition==='portal'){
+  /* concentric portal rings rushing toward camera, loop feel */
+  ctx.translate(960,540);
+  for(let i=0;i<7;i++){
+   const q=((p*1.6+i/7)%1);
+   const r=90+q*980;
+   ctx.strokeStyle=`rgba(255,${196+((i*13)%40)},92,${(.75*(1-q)).toFixed(3)})`;
+   ctx.lineWidth=3+q*15;
+   ctx.shadowColor='rgba(255,190,80,.65)';ctx.shadowBlur=18*(1-q);
+   ctx.beginPath();ctx.ellipse(0,0,r*1.32,r,0,0,7);ctx.stroke()}
+  ctx.shadowBlur=0;
+  const gr=ctx.createRadialGradient(0,0,40,0,0,760);
+  gr.addColorStop(0,'rgba(255,226,160,0)');
+  gr.addColorStop(.78,'rgba(6,42,52,0)');
+  gr.addColorStop(1,`rgba(4,26,34,${(.55*Math.sin(p*Math.PI)).toFixed(3)})`);
+  ctx.fillStyle=gr;ctx.fillRect(-960,-540,W,H);
+ }else if(it.transition==='parallaxproj'){
+  /* foreground plane slides one way, background light the other:
+     photo-depth projection feel between scenes */
+  const fg=lerp(-420,420,e),bg=lerp(260,-260,e);
+  ctx.globalCompositeOperation='screen';
+  let gr=ctx.createLinearGradient(960+bg-520,0,960+bg+520,0);
+  gr.addColorStop(0,'rgba(80,190,220,0)');
+  gr.addColorStop(.5,`rgba(80,190,220,${(.16*Math.sin(p*Math.PI)).toFixed(3)})`);
+  gr.addColorStop(1,'rgba(80,190,220,0)');
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='source-over';
+  for(const side of[-1,1]){
+   const x=side<0?fg-560:W-fg-80;
+   gr=ctx.createLinearGradient(x,0,x+640,0);
+   gr.addColorStop(0,'rgba(3,14,20,0)');
+   gr.addColorStop(.5,`rgba(3,14,20,${(.52*Math.sin(p*Math.PI)).toFixed(3)})`);
+   gr.addColorStop(1,'rgba(3,14,20,0)');
+   ctx.fillStyle=gr;ctx.fillRect(x,0,640,H)}
+  ctx.strokeStyle=`rgba(255,215,90,${(.5*Math.sin(p*Math.PI)).toFixed(3)})`;
+  ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(960+fg,70);ctx.lineTo(960+fg,H-70);ctx.stroke();
+ }else if(it.transition==='shutter'){
+  /* horizontal shutter slats opening from centre */
+  const slats=9,sh=H/slats;
+  ctx.fillStyle='rgba(3,10,16,.96)';
+  for(let i=0;i<slats;i++){
+   const open=docCurve('whip',clamp(p*1.35-Math.abs(i-(slats-1)/2)*.07,0,1));
+   const h=sh*(1-open);
+   if(h>1)ctx.fillRect(0,i*sh+h/2,W,h)}
+  ctx.fillStyle=`rgba(255,215,90,${(.35*Math.sin(p*Math.PI)).toFixed(3)})`;
+  ctx.fillRect(0,536,W,5);
+ }else if(it.transition==='matchcut'){
+  /* track-matte circle expanding from subject centre, gold matte edge */
+  const r=lerp(70,1550,docCurve('whip',p));
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,W,H);
+  ctx.arc(960,500,r,0,7,true);
+  ctx.fillStyle=`rgba(3,12,20,${(.92*(1-p*.85)).toFixed(3)})`;
+  ctx.fill('evenodd');ctx.restore();
+  ctx.strokeStyle=`rgba(255,215,90,${(.9*(1-p)).toFixed(3)})`;
+  ctx.lineWidth=6;ctx.shadowColor='rgba(255,200,80,.8)';ctx.shadowBlur=22;
+  ctx.beginPath();ctx.arc(960,500,r,0,7);ctx.stroke();ctx.shadowBlur=0;
+  /* match-cut crosshair ticks */
+  ctx.strokeStyle=`rgba(255,233,168,${(.7*(1-p)).toFixed(3)})`;ctx.lineWidth=3;
+  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]]){
+   ctx.beginPath();
+   ctx.moveTo(960+dx*(r+18),500+dy*(r+18));
+   ctx.lineTo(960+dx*(r+64),500+dy*(r+64));ctx.stroke()}
+ }else if(it.transition==='blurdivider'){
+  /* foreground blurred seam sweeping across, depth divider */
+  const x=lerp(-340,W+340,e);
+  const gr=ctx.createLinearGradient(x-300,0,x+300,0);
+  gr.addColorStop(0,'rgba(10,30,40,0)');
+  gr.addColorStop(.38,`rgba(10,30,40,${(.42*Math.sin(p*Math.PI)).toFixed(3)})`);
+  gr.addColorStop(.5,`rgba(230,240,245,${(.30*Math.sin(p*Math.PI)).toFixed(3)})`);
+  gr.addColorStop(.62,`rgba(10,30,40,${(.42*Math.sin(p*Math.PI)).toFixed(3)})`);
+  gr.addColorStop(1,'rgba(10,30,40,0)');
+  ctx.fillStyle=gr;ctx.fillRect(x-300,0,600,H);
+  ctx.fillStyle=`rgba(255,215,90,${(.55*Math.sin(p*Math.PI)).toFixed(3)})`;
+  ctx.fillRect(x-2,60,4,H-120);
+ }
+ ctx.restore()};
+/* tasteful auto rotation of the new transitions */
+const _buildAutoPrev332c=buildTimelineAuto;
+buildTimelineAuto=function(){
+ _buildAutoPrev332c();
+ let chapter=0,human=0,data=0;
+ timeline.forEach(it=>{
+  if(it.kind==='chapter'){
+   it.transition=['portal','smoke','shutter'][chapter++%3];
+   it.transDur=1.2}
+  else if(it.kind==='chart'||it.kind==='bignumber'){
+   it.transition=(data++%2===0)?'matchcut':'zoomthrough';it.transDur=.95}
+  else if(it.kind==='image'||it.kind==='video'){
+   human++;
+   if(human%4===1){it.transition='parallaxproj';it.transDur=1.0}
+   else if(human%4===3){it.transition='blurdivider';it.transDur=.95}}
+  else if(it.kind==='award'){it.transition='portal';it.transDur=1.35}
+  else if(it.kind==='closing'){it.transition='shutter';it.transDur=1.2}
+ });
+ if(typeof renderTimeline==='function')renderTimeline();
+ if(typeof renderProps==='function')renderProps()};
+
+/* ---- conversational-editing style skill (CapCut-plugin reference) ----
+   Save the whole editing style as a named reusable preset
+   (grade + transitions + text + speed + locks), load it later.
+   Per-scene regenerate/fix: change ONE scene, keep the rest of
+   the timeline exactly the same. */
+function stylePresets332(){
+ try{return JSON.parse(localStorage.getItem('akmeemanaStylePresets332')||'{}')}
+ catch(e){return{}}}
+function captureStyle332(){
+ return{grade:{...GRADE332,before:false},template,
+  fx:{...fx},locks:{...LOCK332},
+  textMode:(typeof textMode!=='undefined'?textMode:undefined),
+  transitions:timeline.map(it=>it.transition),
+  speedRamps:timeline.map(it=>it.speedRamp||'none'),
+  curves:timeline.map(it=>it.curvePreset||null),
+  savedAt:new Date().toISOString()}}
+function applyStyle332(st){
+ if(!st)return false;
+ if(st.grade)applyGrade332(st.grade.preset||'docpro',
+  Number(st.grade.intensity??1));
+ if(st.fx){fx={...fx,...st.fx};if(typeof syncFxUI==='function')syncFxUI()}
+ if(st.locks){Object.assign(LOCK332,st.locks);saveLock332()}
+ timeline.forEach((it,i)=>{
+  if(st.transitions&&st.transitions[i])it.transition=st.transitions[i];
+  if(st.speedRamps&&st.speedRamps[i])it.speedRamp=st.speedRamps[i];
+  if(st.curves&&st.curves[i])it.curvePreset=st.curves[i]});
+ if(typeof renderTimeline==='function')renderTimeline();
+ if(typeof renderProps==='function')renderProps();
+ drawAt(playT);saveWork();return true}
+function regenerateScene332(it){
+ /* fix/regenerate ONE scene; every other scene untouched */
+ if(!it)return;
+ pushUndo();
+ it.seed=((it.seed||1)+1);
+ const pools={
+  chapter:['portal','smoke','shutter','goldwipe'],
+  chart:['matchcut','zoomthrough','slideup'],
+  bignumber:['matchcut','zoomthrough','zoomin'],
+  image:['parallaxproj','blurdivider','slidescale','pageflip'],
+  video:['parallaxproj','blurdivider','whip','crosszoom'],
+  newspaper:['pageturn','ink','smoke'],map:['ink','portal','matchcut'],
+  award:['portal','lightflash','goldwipe'],
+  closing:['shutter','dipblack','fade']};
+ const pool=pools[it.kind]||['crosszoom','blurdissolve','whip'];
+ it.transition=pool[it.seed%pool.length];
+ it.transDur=it.kind==='award'?1.35:1.05;
+ const anims=['rise','zoomin','pop','slideup','fadein','bounce'];
+ it.animIn=anims[it.seed%anims.length];
+ it.curvePreset=['acceldecel','overshoot','whip','expo'][it.seed%4];
+ if(it.kind==='video'||it.kind==='image')
+  it.speedRamp=['cinematic','hero','rampup','none'][it.seed%4];
+ it.grade=GRADE332.preset;it.gradeIntensity=GRADE332.intensity;
+ if(typeof autoKeyframes31==='function')
+  it.keyframes=autoKeyframes31(it,it.seed);
+ /* fix pass: re-analyse media, best trim, upright, stabilise */
+ const m=mediaOf(it);
+ if(m){normalizeMedia332(m,true);
+  if(it.kind==='video'){
+   if(m.bestStart!==undefined)it.trimStart=m.bestStart;
+   it.rotate='auto';it.stabilise=true;it.crop='fill-center'}}
+ renderTimeline();renderProps();drawAt(playT);saveWork();
+ setStatus('🔁 Scene එක විතරක් regenerate කළා: '+it.name+
+  ' · transition '+it.transition+' · අනිත් scenes වෙනස් වුණේ නැහැ.')}
+const _renderPropsPrev332c=renderProps;
+renderProps=function(){
+ _renderPropsPrev332c();
+ const it=timeline.find(x=>x.id===selectedId),box=$('props');
+ if(!it||!box)return;
+ const presets=stylePresets332();
+ const names=Object.keys(presets);
+ const div=document.createElement('div');
+ div.innerHTML=`
+  <h3 style="margin-top:16px">🧠 Editing Style Skill</h3>
+  <p class="small">Grade + transitions + text + speed settings ටික නමක් දාලා save කරලා, පස්සේ ආයෙත් load කරන්න පුළුවන්.</p>
+  <label>Style preset නම</label>
+  <input type="text" id="pStyleName332" placeholder="උදා: Documentary Gold">
+  <button id="pStyleSave332" style="width:100%;margin-top:6px">💾 මේ style එක save කරන්න</button>
+  <label>Saved styles</label>
+  <select id="pStyleList332">
+   ${names.length?names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')
+    :'<option value="">(තවම save කරලා නැහැ)</option>'}
+  </select>
+  <div class="row">
+   <button id="pStyleLoad332" class="secondary">▶ Load style</button>
+   <button id="pStyleDel332" class="secondary">🗑 Delete</button>
+  </div>
+  <h3 style="margin-top:14px">🔁 මේ scene එක විතරක් fix කරන්න</h3>
+  <button id="pSceneFix332" style="width:100%">🔁 Regenerate / Fix මේ scene එක විතරයි</button>
+  <p class="small">Transition, animation, speed, grade, trim ආයෙත් හදනවා. අනිත් scenes ඔක්කොම ඒ විදියටම තියෙනවා.</p>`;
+ box.appendChild(div);
+ const saveBtn=$('pStyleSave332'),loadBtn=$('pStyleLoad332'),
+       delBtn=$('pStyleDel332'),fixBtn=$('pSceneFix332');
+ if(saveBtn)saveBtn.onclick=()=>{
+  const name=($('pStyleName332').value||'').trim()||
+   ('Style '+(names.length+1));
+  const all=stylePresets332();all[name]=captureStyle332();
+  try{localStorage.setItem('akmeemanaStylePresets332',JSON.stringify(all))}catch(e){}
+  renderProps();
+  setStatus('💾 Style එක save වුණා: '+name)};
+ if(loadBtn)loadBtn.onclick=()=>{
+  const name=$('pStyleList332').value;
+  const st=stylePresets332()[name];
+  if(st&&applyStyle332(st))setStatus('▶ Style එක load වුණා: '+name)};
+ if(delBtn)delBtn.onclick=()=>{
+  const name=$('pStyleList332').value;if(!name)return;
+  const all=stylePresets332();delete all[name];
+  try{localStorage.setItem('akmeemanaStylePresets332',JSON.stringify(all))}catch(e){}
+  renderProps();setStatus('🗑 Style එක delete කළා: '+name)};
+ if(fixBtn)fixBtn.onclick=()=>regenerateScene332(it)};
+window.__style332={stylePresets332,captureStyle332,applyStyle332,
+ regenerateScene332};
 
 </script>
 </body></html>
