@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.3.2';
+const W=1920,H=1080,APP_VERSION='3.3.3';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -7963,6 +7963,218 @@ renderProps=function(){
  if(fixBtn)fixBtn.onclick=()=>regenerateScene332(it)};
 window.__style332={stylePresets332,captureStyle332,applyStyle332,
  regenerateScene332};
+
+
+/* ================================================================
+   v3.3.3 — WORK PRESERVATION across update (urgent fix).
+   Root cause: applyWork only restored timeline when media was
+   already loaded; on fresh/update load media is absent, timeline
+   stayed empty, then 4s/8s autosave + pagehide overwrote the
+   saved work with the empty timeline. Also origin can change
+   (file:// cached app vs blob/document.write hot-swap vs
+   https://akmeemana.local imported media), losing localStorage.
+   Fix: never shrink-overwrite saved work, rotating 3 backups,
+   restore timeline even without media + Resume banner, re-match
+   media by relativePath/name on folder re-select, Android bridge
+   file backup (origin-proof), versioned migration.
+   ================================================================ */
+let pendingWork333=null, workRestored333=false, allowShrink333=false;
+function workScore333(w){
+ if(!w||!Array.isArray(w.timeline))return 0;
+ const media=w.timeline.filter(it=>it.mediaName||it.mediaPath).length;
+ return w.timeline.length*10+media*5+(w.project?3:0)}
+function parseWork333(raw){try{const w=typeof raw==='string'?JSON.parse(raw):raw;
+ return (w&&Array.isArray(w.timeline)&&w.timeline.length)?w:null}catch(e){return null}}
+function bestSavedWork333(){
+ const cands=[];
+ ['akmeemanaWorkV2','akmeemanaWorkBackup1','akmeemanaWorkBackup2','akmeemanaWorkBackup3']
+  .forEach(k=>{try{const w=parseWork333(localStorage.getItem(k));
+   if(w)cands.push(w)}catch(e){}});
+ try{if(window.AndroidBridge&&typeof AndroidBridge.loadWorkBackup==='function'){
+  const w=parseWork333(AndroidBridge.loadWorkBackup());if(w)cands.push(w)}}catch(e){}
+ if(window.__RESTORED_WORK__){const w=parseWork333(window.__RESTORED_WORK__);
+  if(w)cands.push(w)}
+ cands.sort((a,b)=>workScore333(b)-workScore333(a)||
+  String(b.savedAt||'').localeCompare(String(a.savedAt||'')));
+ return cands[0]||null}
+/* guard: direct localStorage writes of akmeemanaWorkV2 (autosave
+   intervals, pagehide, setStage) can never shrink-overwrite */
+const _lsSet333=Storage.prototype.setItem;
+Storage.prototype.setItem=function(k,v){
+ if(k==='akmeemanaWorkV2'&&!allowShrink333){
+  try{
+   const next=parseWork333(v);
+   const cur=parseWork333(_lsSet333&&localStorage.getItem(k));
+   if(cur&&workScore333(cur)>3&&(!next||workScore333(next)<workScore333(cur)*0.6)){
+    /* keep the bigger saved work; stash the small one aside */
+    return _lsSet333.call(this,'akmeemanaWorkSmall333',String(v));
+   }
+  }catch(e){}
+ }
+ return _lsSet333.call(this,k,v)};
+function rotateBackups333(json){
+ try{
+  const cur=localStorage.getItem('akmeemanaWorkV2');
+  if(cur&&cur!==json){
+   const b2=localStorage.getItem('akmeemanaWorkBackup2');
+   const b1=localStorage.getItem('akmeemanaWorkBackup1');
+   if(b2)_lsSet333.call(localStorage,'akmeemanaWorkBackup3',b2);
+   if(b1)_lsSet333.call(localStorage,'akmeemanaWorkBackup2',b1);
+   _lsSet333.call(localStorage,'akmeemanaWorkBackup1',cur);
+  }
+ }catch(e){}}
+function persistWork333(force){
+ try{
+  const w=collectWork(),json=JSON.stringify(w);
+  const cur=parseWork333(localStorage.getItem('akmeemanaWorkV2'));
+  if(!force&&!allowShrink333&&cur&&workScore333(cur)>3&&
+     workScore333(w)<workScore333(cur)*0.6){
+   const el=$('saveStatus');
+   if(el)el.textContent='♻ කලින් වැඩේ ආරක්ෂා කරලා තියෙනවා (හිස් එකෙන් overwrite කළේ නැහැ)';
+   return false}
+  rotateBackups333(json);
+  _lsSet333.call(localStorage,'akmeemanaWorkV2',json);
+  try{if(window.AndroidBridge&&typeof AndroidBridge.saveWorkBackup==='function')
+   AndroidBridge.saveWorkBackup(json)}catch(e){}
+  const el=$('saveStatus');
+  if(el)el.textContent='Auto-save වුණා: '+new Date().toLocaleTimeString()+' · backup 3ක් තියෙනවා';
+  return true;
+ }catch(e){console.warn('persist work',e);return false}}
+/* collect: media path + decisions so re-match is exact */
+const _collect333=collectWork;
+collectWork=function(){
+ const w=_collect333();
+ w.schema333=1;w.appVersion333=APP_VERSION;
+ w.timeline=(w.timeline||[]).map((it,i)=>{
+  const src=timeline[i],m=src?mediaOf(src):null;
+  return {...it,mediaName:(m&&m.name)||it.mediaName||null,
+   mediaPath:(m&&(m.path||m.name))||it.mediaPath||it.mediaName||null}});
+ const dec=m=>m?{name:m.name,path:m.path||m.name,scene:m.scene||null,
+  category:m.category||m.scene||null,enabled:m.enabled!==false,
+  autoRotate:m.autoRotate||0,rotate:m.rotate||null,
+  shake:m.shake||0,bestStart:m.bestStart??null,
+  gradeNorm:m.gradeNorm||null}:null;
+ w.mediaDecisions333=[...images,...videos,...(awardClip?[awardClip]:[])]
+  .map(dec).filter(Boolean);
+ return w};
+/* apply: restore timeline even with NO media loaded */
+const _apply333=applyWork;
+applyWork=function(w,quiet){
+ w=parseWork333(w)||w;if(!w)return;
+ pendingWork333=w;
+ /* settings/template/project via previous chain, but protect
+    timeline: previous applyWork may drop media items */
+ const savedTimeline=JSON.parse(JSON.stringify(w.timeline||[]));
+ _apply333(w,true);
+ const all=[...images,...videos,...(awardClip?[awardClip]:[])];
+ const byPath=new Map(all.map(m=>[String(m.path||m.name).toLowerCase(),m]));
+ const byName=new Map(all.map(m=>[String(m.name).toLowerCase(),m]));
+ let matched=0,missing=0;
+ timeline=savedTimeline.map(it=>{
+  const m=(it.mediaPath&&byPath.get(String(it.mediaPath).toLowerCase()))||
+          (it.mediaName&&byName.get(String(it.mediaName).toLowerCase()))||null;
+  if(it.mediaName||it.mediaPath){if(m)matched++;else missing++}
+  return {...it,id:it.id||uid(),mediaId:m?m.id:null,missingMedia333:!m&&(!!(it.mediaName||it.mediaPath))}});
+ /* media decisions */
+ (w.mediaDecisions333||[]).forEach(d=>{
+  const m=byPath.get(String(d.path||'').toLowerCase())||
+          byName.get(String(d.name||'').toLowerCase());
+  if(m){if(d.scene)m.scene=d.scene;if(d.category)m.category=d.category;
+   m.enabled=d.enabled!==false;
+   if(d.autoRotate)m.autoRotate=d.autoRotate;
+   if(d.bestStart!==null&&d.bestStart!==undefined)m.bestStart=d.bestStart;
+   if(d.gradeNorm)m.gradeNorm=d.gradeNorm}});
+ selectedId=timeline[0]?timeline[0].id:selectedId;
+ workRestored333=timeline.length>0;
+ renderTimeline();renderProps();try{drawAt(playT)}catch(e){}
+ showResumeBanner333(matched,missing);
+ if(!quiet)setStatus(missing?
+  '♻ කලින් වැඩේ තියෙනවා. ඒ folder එකම ආයෙත් select කරන්න — clips auto match වෙනවා.':
+  '♻ කලින් වැඩේ restore වුණා.');
+ return {matched,missing}};
+function showResumeBanner333(matched,missing){
+ let b=$('resumeBanner333');
+ if(!b){b=document.createElement('div');b.id='resumeBanner333';
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:1000;background:linear-gradient(90deg,#0b3b2e,#14532d);color:#ecfdf5;border:2px solid #4ade80;border-radius:16px;padding:14px 18px;font-size:16px;font-weight:800;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.55);max-width:92vw';
+  document.body.appendChild(b)}
+ const n=pendingWork333?pendingWork333.timeline.length:timeline.length;
+ b.innerHTML='♻ කලින් වැඩේ තියෙනවා — scenes '+n+'ක් save වෙලා තියෙනවා.'+
+  (missing?'<br><span style="font-weight:600;font-size:14px">ඒ folder එකම ආයෙත් select කරන්න, clips ටික auto match වෙලා වැඩේ ඒ විදියටම එනවා.</span>':'')+
+  '<br><button id="resumeBtn333" style="margin-top:10px;background:#ffd75a;color:#141003;border:0;border-radius:12px;padding:12px 22px;font-size:17px;font-weight:900;cursor:pointer">▶ Resume — කලින් වැඩේට යන්න</button>'+
+  ' <button id="resumeHide333" style="margin-top:10px;background:transparent;color:#bbf7d0;border:1px solid #4ade80;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:800;cursor:pointer">පස්සේ</button>';
+ b.style.display='block';
+ const rb=$('resumeBtn333'),hb=$('resumeHide333');
+ if(rb)rb.onclick=()=>{
+  if(missing){hideAuto333(false);
+   if(typeof pickFolderWhole==='function')pickFolderWhole();
+   else{const inp=$('autoFolder')||$('folderInput');if(inp)inp.click()}}
+  else{b.style.display='none';hideAuto333(true);
+   setStatus('♻ කලින් වැඩේ restore වුණා. Preview බලලා EXPORT ඔබන්න.')}};
+ if(hb)hb.onclick=()=>{b.style.display='none'}}
+function hideAuto333(hide){const o=$('autoScreen');
+ if(o)o.style.display=hide?'none':'flex'}
+/* saveWork: guarded persist (debounced) */
+let saveTimer333=null;
+saveWork=function(){clearTimeout(saveTimer333);
+ saveTimer333=setTimeout(()=>persistWork333(false),500)};
+window.addEventListener('pagehide',()=>persistWork333(false));
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)persistWork333(false)});
+setInterval(()=>persistWork333(false),6000);
+/* afterLoad: if pending work, re-match instead of rebuilding */
+const _afterLoad333=afterLoad;
+afterLoad=function(){
+ if(pendingWork333&&pendingWork333.timeline&&pendingWork333.timeline.length){
+  const res=applyWork(pendingWork333,true);
+  renderBin();setStep(2);dataLoaded=true;
+  const ab=$('autoBtn');if(ab)ab.disabled=false;
+  const ad=$('autoDetect');if(ad)ad.innerHTML=$('detect').innerHTML;
+  if(res&&res.missing===0){
+   pendingWork333=null;
+   const b=$('resumeBanner333');if(b)b.style.display='none';
+   setStatus('♻ කලින් වැඩේ සම්පූර්ණයෙන්ම restore වුණා — clips ඔක්කොම match වුණා. Preview බලලා EXPORT ඔබන්න.');
+   persistWork333(true);
+  }else{
+   setStatus('♻ කලින් වැඩේ තියෙනවා. තව clips '+(res?res.missing:0)+'ක් match වෙන්න ඕනේ — ඒ folder එකම select කරන්න.')}
+  drawAt(playT);return}
+ _afterLoad333()};
+/* explicit fresh AUTO build may shrink: allow once, but backup first */
+const _build333=buildTimelineAuto;
+buildTimelineAuto=function(){
+ try{const cur=localStorage.getItem('akmeemanaWorkV2');
+  if(cur&&parseWork333(cur))rotateBackups333(cur+' ')}catch(e){}
+ allowShrink333=true;
+ try{_build333()}finally{allowShrink333=false}
+ pendingWork333=null;
+ const b=$('resumeBanner333');if(b)b.style.display='none';
+ persistWork333(true)};
+/* update paths: persist BEFORE hot-swap, with backups + bridge */
+const _hotSwap333=hotSwapToLatestApp;
+hotSwapToLatestApp=async function(){
+ persistWork333(false);
+ return _hotSwap333()};
+const _mainUpdate333=mainUpdateCheck;
+mainUpdateCheck=async function(){
+ persistWork333(false);
+ return _mainUpdate333()};
+/* launch: detect + restore saved work (migration from any version) */
+(function initWork333(){
+ try{
+  const w=bestSavedWork333();
+  if(w&&w.timeline.length>3){
+   /* migrate: stamp schema, keep original in backup1 */
+   try{const raw=JSON.stringify(w);
+    if(!localStorage.getItem('akmeemanaWorkBackup1'))
+     _lsSet333.call(localStorage,'akmeemanaWorkBackup1',raw);
+    _lsSet333.call(localStorage,'akmeemanaWorkV2',raw)}catch(e){}
+   setTimeout(()=>{applyWork(w,true);
+    setStatus('♻ කලින් වැඩේ තියෙනවා — scenes '+w.timeline.length+
+     'ක්. Resume ඔබලා ඒ folder එකම select කරන්න.')},350);
+  }
+ }catch(e){console.warn('work restore init',e)}
+})();
+window.__work333={persistWork333,bestSavedWork333,workScore333,
+ get pending(){return pendingWork333}};
 
 </script>
 </body></html>
