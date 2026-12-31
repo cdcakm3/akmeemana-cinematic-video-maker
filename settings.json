@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.11",
-  "appVersion": "3.2.1",
-  "minAppVersion": "3.2.1",
-  "notesSi": "v3.2.1: Main AUTO screen එකේම ලොකු ⬆ UPDATE කරන්න button එකයි දැන් version එකයි දැම්මා — ඔබපුවම GitHub එකෙන් බලලා අලුත් එක ඇතුළටම update වෙනවා, අලුත්ම එක නම් එහෙම කියනවා. AUTO stages/preview/EXPORT, CapCut transitions/filters/animations/keyframes/speed ramping තවම තියෙනවා. Text නැහැ, voice-over නැහැ, slides නැහැ.",
+  "settingsVersion": "2026.12.30.12",
+  "appVersion": "3.2.2",
+  "minAppVersion": "3.2.2",
+  "notesSi": "v3.2.2: Smart text — input එකට අදාළව, ඕනේ තැන විතරක් text දානවා (title, section, chart labels, big-number label, award, closing). අනවශ්‍ය දේවල් නැහැ, daily clips උඩ text නැහැ. Editor එකේ Text: Smart/Off/All තෝරන්න පුළුවන්. Voice-over නැහැ, slides නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,

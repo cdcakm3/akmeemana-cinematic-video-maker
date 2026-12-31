@@ -69,7 +69,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </style></head><body>
 <div id="app">
 <div id="topbar">
- <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v3.2.1</span>
+ <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v3.2.2</span>
  <div id="steps"><span class="step on" id="st1">1 · Data folder එක</span><span class="step" id="st2">2 · Preview</span><span class="step" id="st3">3 · Export</span></div>
  <div class="sp"></div><div id="status">මුලින්ම data folder එක select කරන්න. Timeline එක auto හැදෙනවා.</div>
  <button id="undoBtn" title="Undo">↩ Undo</button><button id="redoBtn" title="Redo">↪ Redo</button>
@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.2.1';
+const W=1920,H=1080,APP_VERSION='3.2.2';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -3324,6 +3324,168 @@ applySafeDefaults();setPreviewSize();drawAt(playT);
   const sub=$('autoSub');
   if(sub)sub.innerHTML='Data select කරලා AUTO ඔබන්න. මුලින් <b>preview</b> එක හැදෙනවා, ඊට පස්සේ ඔයා <b>EXPORT</b> ඔබපුවම video එක හැදෙනවා. Phone එක close නොවෙන්න stages වෙන් කරලා තියෙන්නේ.';
  }
+})();
+
+
+/* ================================================================
+   v3.2.2 — SMART TEXT (input එකට අදාළව විතරයි)
+   Text දාන්නේ ඕනේ තැන විතරයි: opening title, section titles,
+   chart title + category labels, big-number label, award caption,
+   closing thank-you. ඔක්කොම input data.json / chart data එකෙන්.
+   Daily clips උඩ text නැහැ (section intro එකෙන් කියවෙනවා).
+   අනවශ්‍ය filler captions නැහැ. නිලධාරී ගණන කවදාවත් පෙන්වන්නේ නැහැ.
+   Editor toggle: Text — Smart (default) / Off / All.
+   ================================================================ */
+let textMode=localStorage.getItem('akmeemanaTextMode')||'smart';
+if(!['smart','off','all'].includes(textMode))textMode='smart';
+const ST_FONT='"Noto Sans Sinhala","Iskoola Pota","Malithi Web",sans-serif';
+function stClean(v){let t=String(v||'').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,'')
+ .replace(/\s+/g,' ').trim();
+ if(/(^|\D)300(\D|$)/.test(t))return ''; /* officer count never shown */
+ return t}
+function stOn(){return textMode!=='off'}
+function stReveal(local,delay=0){const raw=clamp((local-delay)/.85,0,1);
+ return typeof curve31==='function'?curve31('whip',raw):easeInOut(raw)}
+function stFit(text,maxW,weight,size){let sz=size;
+ ctx.font=weight+' '+sz+'px '+ST_FONT;
+ while(sz>26&&ctx.measureText(text).width>maxW){sz-=4;ctx.font=weight+' '+sz+'px '+ST_FONT}
+ return sz}
+function stLines(text,cx,y,maxW,weight,size,color,local,delay=0,align='center'){
+ text=stClean(text);if(!text||!stOn())return y;
+ const p=stReveal(local,delay);if(p<=0)return y;
+ ctx.save();ctx.globalAlpha=clamp(p,0,1);
+ ctx.translate(align==='center'?(1-p)*-90:(1-p)*-70,(1-p)*22);
+ ctx.textAlign=align;ctx.shadowColor='rgba(0,0,0,.88)';ctx.shadowBlur=18;ctx.shadowOffsetY=4;
+ /* wrap into at most 2 lines, shrink to fit safe width */
+ let sz=size;const words=text.split(' ');let lines=[text];
+ while(sz>30){ctx.font=weight+' '+sz+'px '+ST_FONT;
+  if(ctx.measureText(text).width<=maxW){lines=[text];break}
+  let best=null;
+  for(let i=1;i<words.length;i++){const a=words.slice(0,i).join(' '),b=words.slice(i).join(' ');
+   const w=Math.max(ctx.measureText(a).width,ctx.measureText(b).width);
+   if(!best||w<best.w)best={w,lines:[a,b]}}
+  if(best&&best.w<=maxW){lines=best.lines;break}
+  sz-=5;lines=best?best.lines:[text]}
+ ctx.font=weight+' '+sz+'px '+ST_FONT;ctx.fillStyle=color;
+ lines.forEach((ln,i)=>ctx.fillText(ln,cx,y+i*sz*1.28));
+ ctx.restore();
+ return y+lines.length*sz*1.28}
+function stRule(cx,y,w,local,delay=0){const p=stReveal(local,delay);if(p<=0||!stOn())return;
+ ctx.save();ctx.globalAlpha=p;ctx.fillStyle=bcGoldGrad(cx-w/2,y,cx+w/2,y);
+ ctx.shadowColor='rgba(255,215,90,.6)';ctx.shadowBlur=12;
+ ctx.fillRect(cx-w*p/2,y,w*p,5);ctx.restore()}
+function stPanel(x,y,w,h,local,delay=0){const p=stReveal(local,delay);if(p<=0||!stOn())return;
+ ctx.save();ctx.globalAlpha=p*.92;ctx.translate(0,(1-p)*36);
+ const g=ctx.createLinearGradient(x,y,x+w,y);
+ g.addColorStop(0,'rgba(2,8,23,.88)');g.addColorStop(.82,'rgba(8,24,60,.82)');g.addColorStop(1,'rgba(8,24,60,.25)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,18);ctx.fill();
+ ctx.fillStyle=bcGoldGrad(x,y,x,y+h);ctx.fillRect(x,y,10,h);ctx.restore()}
+function stChartText(it,local){
+ const ch=project.charts?.[it.chartIdx];if(!ch)return;
+ /* title + unit: top of glass panel, left-aligned, safe margin */
+ stLines(ch.title,246,222,1080,900,62,'#ffffff',local,.15,'left');
+ if(stClean(ch.unit))stLines(ch.unit,246,282,700,700,38,'#ffe9a8',local,.45,'left');
+ const labels=(ch.labels||[]).map(stClean);
+ if(ch.type==='pie'){
+  labels.forEach((lb,i)=>{if(!lb)return;const y=420+i*122;
+   stLines(lb,1136,y+16,300,800,36,i===0?'#ffffff':'#e8eefc',local,.55+i*.22,'left')});
+  stLines('මුළු එකතුව',620,700,300,700,34,'#c7d2e8',local,.9);
+ }else if(ch.type==='progress'){
+  labels.forEach((lb,i)=>{if(!lb)return;const y=430+i*250;
+   stLines(lb,400,y+6,980,800,46,'#ffffff',local,.45+i*.3,'left')});
+ }else{
+  const bw=Math.min(240,1180/ch.values.length),
+        gap=(1400-bw*ch.values.length)/(ch.values.length+1),base=856;
+  labels.forEach((lb,i)=>{if(!lb||/^\d{4}$/.test(lb))return; /* year already drawn */
+   const x=260+gap+i*(bw+gap)+bw/2;
+   stLines(lb,x,base+64,Math.max(bw+gap-14,150),800,40,'#ffffff',local,.6+i*.28)});
+ }
+ /* highlight: only if it adds words beyond the number pill already drawn */
+ const hl=stClean(ch.highlight);
+ if(hl&&ch.type!=='pie'&&/[^\d\s.,+%+\-/]/.test(hl))
+  stLines(hl,960,1018,1500,800,42,'#ffe9a8',local,1.5);
+}
+function stOverlay(it,t,local){
+ if(!stOn())return;
+ const cap=project.captions||{};
+ switch(it.kind){
+  case 'intro':{
+   if(local<it.dur*.38)return;
+   const d=it.dur*.38;
+   stLines(project.title,960,806,1560,900,88,'#ffd75a',local,d);
+   stRule(960,842,680,local,d+.55);
+   stLines(project.subtitle,960,912,1400,700,46,'#ffffff',local,d+.8);
+   break}
+  case 'title':{
+   stPanel(210,706,1500,312,local,.5);
+   const ty=stLines(project.title,960,800,1420,900,68,'#ffd75a',local,.65);
+   stLines(project.award||project.subtitle,960,ty+34,1420,700,40,'#ffffff',local,1.25);
+   break}
+  case 'closing':{
+   stPanel(210,706,1500,312,local,.5);
+   const cy2=stLines(project.closing||cap.thanks,960,800,1420,900,72,'#ffd75a',local,.65);
+   stLines(project.subtitle,960,cy2+36,1420,700,44,'#ffffff',local,1.3);
+   break}
+  case 'section':{
+   const byNum={'01':cap.daily,'02':cap.daily,'03':cap.progress,'04':cap.projects};
+   const sy=stLines(it.name,1245,500,980,900,78,'#ffffff',local,.55);
+   stRule(1245,sy+6,560,local,1.1);
+   stLines(it.caption||byNum[it.num]||'',1245,sy+78,980,700,44,'#ffe9a8',local,1.35);
+   break}
+  case 'bignumber':{
+   const f=it.fact||{};
+   const by=stLines(f.label,960,842,1300,900,64,'#ffffff',local,.85);
+   stLines(f.sub,960,by+30,1300,700,42,'#ffe9a8',local,1.25);
+   break}
+  case 'chart':stChartText(it,local);break;
+  case 'award':{
+   stPanel(96,790,1420,232,local,Math.min(1.2,it.dur*.18));
+   const ay=stLines(cap.award,156,876,1300,900,60,'#ffd75a',local,Math.min(1.35,it.dur*.2),'left');
+   stLines(project.award,156,ay+26,1300,700,38,'#ffffff',local,Math.min(1.7,it.dur*.26),'left');
+   break}
+  case 'video':case 'image':{
+   if(textMode!=='all')break; /* smart: no text over daily footage/photos */
+   const txt=stClean(it.caption)||stClean(cap[it.scene]||'');
+   if(!txt)break;
+   stPanel(96,846,1180,140,local,.3);
+   stLines(txt,156,932,1080,800,48,'#ffffff',local,.45,'left');
+   break}
+ }
+}
+const _drawItemBasePrev322=drawItemBase;
+drawItemBase=function(it,t,local){
+ _drawItemBasePrev322(it,t,local);
+ try{stOverlay(it,t,local)}catch(e){console.warn('smart text',e)}};
+/* keep data captions on timeline items (smart overlay + All mode use them) */
+const _buildAutoPrev322=buildTimelineAuto;
+buildTimelineAuto=function(){_buildAutoPrev322();
+ const cap=project.captions||{};
+ const secCap={'01':cap.daily,'02':cap.daily,'03':cap.progress,'04':cap.projects};
+ timeline.forEach(it=>{
+  if(it.kind==='section'&&!it.caption)it.caption=secCap[it.num]||'';
+  if(it.kind==='award'&&!it.caption)it.caption=cap.award||'';
+  if((it.kind==='video'||it.kind==='image')&&!it.caption)
+   it.caption=cap[it.scene]||(it.kind==='image'?cap.projects||'':'');
+ });
+ renderTimeline()};
+/* editor toggle: Text Smart / Off / All */
+(function(){
+ const host=$('fxIntensity');if(!host||$('textModeSel'))return;
+ const lab=document.createElement('label');
+ lab.textContent='Text (video එකේ අකුරු)';
+ const sel=document.createElement('select');sel.id='textModeSel';
+ sel.innerHTML='<option value="smart">Smart — ඕනේ තැන විතරක් (input එකට අදාළව)</option>'+
+  '<option value="off">Off — text නැහැ</option>'+
+  '<option value="all">All — හැම clip එකටම caption</option>';
+ sel.value=textMode;
+ const note=document.createElement('p');note.className='small';
+ note.textContent='Smart: title, section, chart labels, big-number label, award, closing විතරයි. Daily clips උඩ text නැහැ.';
+ host.parentNode.insertBefore(note,host.nextSibling);
+ host.parentNode.insertBefore(sel,host.nextSibling);
+ host.parentNode.insertBefore(lab,sel);
+ sel.onchange=()=>{textMode=sel.value;
+  try{localStorage.setItem('akmeemanaTextMode',textMode)}catch(e){}
+  drawAt(playT);saveWork()};
 })();
 
 </script></body></html>
