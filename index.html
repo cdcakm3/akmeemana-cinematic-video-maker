@@ -81,7 +81,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
  <aside class="panel">
   <h3>📁 Media / Data</h3>
   <label class="filebtn">📁 Data folder එක select කරන්න<input id="folderInput" type="file" webkitdirectory directory multiple hidden></label>
-  <label class="filebtn alt">📱 Android: files ටික select කරන්න<input id="filesInput" type="file" accept="image/*,video/*,audio/*,application/json,.json" multiple hidden></label>
+  <label class="filebtn alt">📱 Android: files ටික select කරන්න<input id="filesInput" type="file" accept="*/*" multiple hidden></label>
   <button id="demoBtn" style="width:100%">▶ Demo data වලින් බලන්න</button>
   <div id="detect" style="margin-top:10px">තවම data load කරලා නැහැ.</div>
   <h3>🎨 Templates</h3>
@@ -143,7 +143,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.5.0';
+const W=1920,H=1080,APP_VERSION='3.5.1';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -900,7 +900,7 @@ function buildAutoScreen(){
   <h1 id="autoTitle" style="margin:8px 0;color:#ffd75a;font-size:34px">අපේ ගමන… අපේ කැපවීම… අපේ ජයග්‍රහණය!</h1>
   <p id="autoSub" style="color:#c7d2e8;line-height:1.7">Data folder එක select කරන්න. ඊට පස්සේ එක button එකක් ඔබන්න.<br>හොඳම cinematic video එක <b>auto</b> හැදෙනවා — slides ඒ විදියට නෙවෙයි, data එකෙන් අලුත් motion graphics විදියට.</p>
   <label class="filebtn" style="font-size:17px;padding:16px">📁 1 · Data folder එක select කරන්න<input id="autoFolder" type="file" webkitdirectory directory multiple hidden></label>
-  <label class="filebtn alt">📱 Android නම්: files ටික select කරන්න<input id="autoFiles" type="file" accept="image/*,video/*,audio/*,application/json,.json" multiple hidden></label>
+  <label class="filebtn alt">📱 Android නම්: files ටික select කරන්න<input id="autoFiles" type="file" accept="*/*" multiple hidden></label>
   <div id="autoDetect" class="small" style="margin:10px 0">තවම data load කරලා නැහැ. Clips ලැයිස්තුවක් පෙන්වන්නේ නැහැ — summary එක විතරයි. ඔක්කොම auto වෙනවා.</div>
   <button id="autoBtn" class="primary" disabled style="width:100%;font-size:24px;padding:22px;border-radius:16px;font-weight:900">🎬 2 · හොඳම වීඩියෝව AUTO හදන්න</button>
   <div style="display:flex;gap:10px;align-items:stretch;margin-top:14px">
@@ -9246,4 +9246,249 @@ window.__cvm350={cam350,voxAssign350,drawTitle350,
 
 
 </script>
+
+<script>
+/* ================================================================
+   v3.5.1 — ANY file import. Any extension / MIME is accepted,
+   decode is tried (extension + MIME + magic-byte sniffing, and for
+   unknown types video/image/audio are all attempted). Nothing is
+   silently skipped: unsupported files are imported, counted and
+   listed with name + reason + size. Native folder import caps are
+   2GB/file, 4GB total, 2000 files, media-first ordering.
+   ================================================================ */
+(function(){
+const VIDEO_EXT351=new Set('mov mp4 m4v 3gp 3g2 mkv webm avi wmv flv mpeg mpg m2ts mts ts vob ogv divx asf rm rmvb f4v'.split(' '));
+const IMAGE_EXT351=new Set('jpg jpeg png webp heic heif avif gif bmp tif tiff svg ico jfif'.split(' '));
+const AUDIO_EXT351=new Set('mp3 m4a aac wav ogg oga opus flac aif aiff wma amr mid midi'.split(' '));
+function ext351(name){const n=String(name||'');const i=n.lastIndexOf('.');
+ return i>0?n.slice(i+1).toLowerCase():''}
+function fmtSize351(n){n=Number(n)||0;if(n<1024)return n+' B';
+ if(n<1048576)return (n/1024).toFixed(1)+' KB';
+ if(n<1073741824)return (n/1048576).toFixed(1)+' MB';
+ return (n/1073741824).toFixed(2)+' GB'}
+function ascii351(b,a,z){let s='';for(let i=a;i<z&&i<b.length;i++)s+=String.fromCharCode(b[i]);return s}
+function magicKind351(b){
+ if(!b||b.length<4)return null;
+ if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF)return'image';
+ if(b[0]===0x89&&ascii351(b,1,4)==='PNG')return'image';
+ if(ascii351(b,0,4)==='GIF8')return'image';
+ if(ascii351(b,0,4)==='RIFF'&&ascii351(b,8,12)==='WEBP')return'image';
+ if(ascii351(b,0,4)==='RIFF'&&ascii351(b,8,12)==='AVI ')return'video';
+ if(ascii351(b,0,4)==='RIFF'&&ascii351(b,8,12)==='WAVE')return'audio';
+ if(b[0]===0x42&&b[1]===0x4D)return'image';
+ if((b[0]===0x49&&b[1]===0x49&&b[2]===0x2A)||(b[0]===0x4D&&b[1]===0x4D&&b[2]===0x00))return'image';
+ if(ascii351(b,4,8)==='ftyp'){const brand=ascii351(b,8,12).toLowerCase();
+   if(/heic|heix|hevc|heim|heis|mif1|mif2|msf1|avif|avis/.test(brand))return'image';
+   if(/m4a|m4b|m4p/.test(brand))return'audio';
+   return'video'}
+ if(b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3)return'video'; /* EBML mkv/webm */
+ if(ascii351(b,0,3)==='FLV')return'video';
+ if(b[0]===0x30&&b[1]===0x26&&b[2]===0xB2&&b[3]===0x75)return'video'; /* ASF/WMV */
+ if(b[0]===0x00&&b[1]===0x00&&b[2]===0x01&&(b[3]===0xBA||b[3]===0xB3))return'video';
+ if(b[0]===0x47)return'video'; /* MPEG-TS sync byte (weak, unknown types only) */
+ if(ascii351(b,0,3)==='ID3'||(b[0]===0xFF&&(b[1]&0xE0)===0xE0))return'audio';
+ if(ascii351(b,0,4)==='fLaC'||ascii351(b,0,4)==='OggS')return'audio';
+ const head=ascii351(b,0,Math.min(b.length,64)).trimStart();
+ if(head.startsWith('{')||head.startsWith('['))return'data';
+ if(head.toLowerCase().startsWith('<svg')||head.toLowerCase().includes('<svg'))return'image';
+ return null}
+function classify351(name,mime,bytes){
+ const e=ext351(name),m=String(mime||'').toLowerCase();
+ if(String(name||'').toLowerCase()==='data.json')return'data';
+ if(VIDEO_EXT351.has(e))return'video';
+ if(IMAGE_EXT351.has(e))return'image';
+ if(AUDIO_EXT351.has(e))return'audio';
+ if(e==='json')return'data';
+ if(m.startsWith('video/'))return'video';
+ if(m.startsWith('image/'))return'image';
+ if(m.startsWith('audio/'))return'audio';
+ if(m.includes('json'))return'data';
+ return magicKind351(bytes)||'unknown'}
+async function headBytes351(entry){
+ try{
+  if(entry.file&&entry.file.slice)
+   return new Uint8Array(await entry.file.slice(0,64).arrayBuffer());
+  if(entry.url){const r=await fetch(entry.url,{headers:{Range:'bytes=0-63'}});
+   if(r.ok||r.status===206)return new Uint8Array((await r.arrayBuffer()).slice(0,64))}
+ }catch(e){}
+ return null}
+function tryImage351(url){return new Promise(res=>{
+ const img=new Image();if(/^https?:/.test(url))img.crossOrigin='anonymous';
+ img.decoding='async';let done=false;
+ const fin=ok=>{if(!done){done=true;res(ok?img:null)}};
+ img.onload=()=>fin(img.naturalWidth>0);img.onerror=()=>fin(false);
+ setTimeout(()=>fin(img.naturalWidth>0),6000);img.src=url})}
+function tryVideo351(url){return new Promise(res=>{
+ const v=document.createElement('video');
+ if(/^https?:/.test(url))v.crossOrigin='anonymous';
+ v.muted=true;v.playsInline=true;v.preload='metadata';v.loop=false;
+ let done=false;const fin=()=>{if(!done){done=true;
+   res({el:v,ok:isFinite(v.duration)&&v.videoWidth>0,
+        duration:isFinite(v.duration)?v.duration:0,
+        vw:v.videoWidth||0,vh:v.videoHeight||0})}};
+ v.onloadedmetadata=fin;v.onerror=fin;setTimeout(fin,5000);v.src=url})}
+function tryAudio351(url){return new Promise(res=>{
+ const a=document.createElement('audio');a.preload='metadata';let done=false;
+ const fin=ok=>{if(!done){done=true;res(ok)}};
+ a.onloadedmetadata=()=>fin(true);a.onerror=()=>fin(false);
+ setTimeout(()=>fin(false),4000);a.src=url})}
+async function processEntries351(entries,meta,sourceLabel){
+ releaseMedia(images);releaseMedia(videos);releaseMedia(awardClip?[awardClip]:[]);
+ images=[];videos=[];awardClip=null;
+ const unsupported=[],counts={found:entries.length,imported:entries.length,
+  images:0,clips:0,award:0,audio:0,data:0,other:0,unsupported:0};
+ let music=false,idx=0;
+ const skippedDetails=(meta&&Array.isArray(meta.skippedDetails))?meta.skippedDetails:[];
+ const skippedCount=(meta&&meta.skipped)||skippedDetails.length||0;
+ if(meta&&meta.found)counts.found=meta.found;
+ window.__unsupportedFiles351=unsupported;
+ window.__skippedFiles351=skippedDetails;
+ for(const entry of entries){idx++;
+  const name=entry.name||'file',path=entry.path||entry.relativePath||name;
+  const lower=path.toLowerCase(),size=entry.size||(entry.file?entry.file.size:0)||0;
+  try{
+   const bytes=await headBytes351(entry);
+   let kind=classify351(name,entry.mime||(entry.file&&entry.file.type),bytes);
+   let url=entry.url||(entry.file?URL.createObjectURL(entry.file):'');
+   if(kind==='data'){
+     let parsed=null;
+     try{const text=entry.file?await entry.file.text()
+        :await (await fetch(url)).text();parsed=JSON.parse(text)}catch(e){}
+     if(parsed&&typeof parsed==='object'){
+       if(lower.endsWith('data.json')||parsed.charts||parsed.title)
+         project={...project,...parsed};
+       counts.data++;
+     }else{counts.other++;counts.unsupported++;
+       unsupported.push({name,path,size,reason:'JSON/data file එක කියවන්න බැරි වුණා'})}
+     continue}
+   if(kind==='unknown'){
+     /* try every decoder before giving up */
+     const vt=await tryVideo351(url);
+     if(vt.ok){kind='video';entry.__triedVideo=vt}
+     else{const im=await tryImage351(url);
+       if(im){kind='image';entry.__triedImage=im}
+       else if(await tryAudio351(url))kind='audio';
+       else{counts.other++;counts.unsupported++;
+         unsupported.push({name,path,size,
+           reason:'media type එක අඳුරගන්න / decode කරන්න බැරි වුණා'+
+             (ext351(name)?' (.'+ext351(name)+')':' (extension එකක් නැහැ)')});
+         if(entry.file&&url.startsWith('blob:'))URL.revokeObjectURL(url);
+         continue}}}
+   if(kind==='image'){
+     let img=entry.__triedImage||await tryImage351(url);
+     let usedUrl=url;
+     if(!img&&entry.convertedUrl){img=await tryImage351(entry.convertedUrl);
+       if(img)usedUrl=entry.convertedUrl}
+     if(img){const small=downscaleImage(img,1280);
+       images.push({id:uid(),name,path,el:small,thumb:smallThumb(small),
+         url:usedUrl,file:entry.file||null,ok:true,size});
+       counts.images++;
+       if(small!==img)img.src='';
+       if(entry.file&&url.startsWith('blob:'))URL.revokeObjectURL(url);
+     }else{counts.other++;counts.unsupported++;
+       unsupported.push({name,path,size,
+         reason:'image එක decode කරන්න බැරි වුණා (HEIC/HEIF වෙන්න පුළුවන් — JPG/PNG වලට convert කළොත් හරි)'});
+       if(entry.file&&url.startsWith('blob:'))URL.revokeObjectURL(url)}
+     continue}
+   if(kind==='video'){
+     const vt=entry.__triedVideo||await tryVideo351(url);
+     const v=vt.el;
+     const vw=vt.vw||entry.nativeWidth||0,vh=vt.vh||entry.nativeHeight||0;
+     const portrait=vh>vw&&vw>0;
+     const nameRot=/rotat(e|ed)?[-_ ]?(90|270|180)|sideways|පැත්තට/i.test(path)?90:0;
+     const nativeRot=Number(entry.nativeRotation)||0;
+     const item={id:uid(),name,path,el:v,url,file:entry.file||null,
+       duration:vt.duration||entry.nativeDuration||6,ok:vt.ok,
+       scene:sceneOf(path),vw,vh,portrait,size,
+       autoRotate:nameRot||nativeRot||(portrait?90:0),
+       thumb:entry.thumbUrl||null};
+     if(vt.ok&&!item.thumb){try{
+       v.currentTime=Math.min(0.6,Math.max(0.1,item.duration/3));
+       await new Promise(r=>{v.onseeked=r;setTimeout(r,900)});
+       item.thumb=smallThumb(v)}catch(e){}}
+     v.preload='none';try{v.pause()}catch(e){}
+     if(lower.includes('award')){awardClip=item;counts.award++}
+     else{videos.push(item);counts.clips++}
+     if(!vt.ok){counts.unsupported++;
+       unsupported.push({name,path,size,
+         reason:'clip එක app එකේ decode වෙන්නේ නැහැ (HEVC/.MOV codec එක වෙන්න පුළුවන්) — '+
+           (entry.thumbUrl?'poster frame එක ගත්තා, ':'')+
+           'MP4 (H.264) වලට convert කළොත් video එකට දාන්න පුළුවන්'})}
+     continue}
+   if(kind==='audio'){
+     counts.audio++;
+     const okAudio=await tryAudio351(url);
+     if(!okAudio){counts.unsupported++;
+       unsupported.push({name,path,size,reason:'audio එක decode කරන්න බැරි වුණා'})}
+     if(/music[-_ ]?epic/i.test(path)){
+       window.__epicMusicUrl=url;
+       let ea=document.getElementById('epicMusicAudio');
+       if(!ea){ea=document.createElement('audio');ea.id='epicMusicAudio';
+         ea.loop=true;ea.preload='auto';document.body.appendChild(ea)}
+       if(/^https?:/.test(url))ea.crossOrigin='anonymous';
+       ea.src=url;music=true;
+     }else if(lower.includes('music')){
+       const ma=$('musicAudio');
+       if(ma.src&&ma.src.startsWith('blob:'))URL.revokeObjectURL(ma.src);
+       if(/^https?:/.test(url))ma.crossOrigin='anonymous';
+       ma.src=url;music=true}
+     continue}
+  }catch(e){counts.other++;counts.unsupported++;
+    unsupported.push({name,path,size,reason:'load කරන්න බැරි වුණා: '+(e&&e.message||e)})}
+  if(idx%4===0){try{folderStatus('📁 Load වෙනවා… '+idx+' / '+entries.length)}catch(e){}
+    await yieldUI()}
+ }
+ images.sort((a,b)=>a.path.localeCompare(b.path));
+ videos.sort((a,b)=>a.path.localeCompare(b.path));
+ const rotated=videos.filter(v=>v.autoRotate).length;
+ const large=entries.filter(e=>(e.size||(e.file?e.file.size:0))>500*1024*1024);
+ const listHtml=(title,items,reasonKey)=>items.length?
+   '<details style="margin-top:6px"><summary style="cursor:pointer;color:#fbbf24;font-weight:800">'+
+   esc(title)+' ('+items.length+')</summary><div style="max-height:180px;overflow:auto;margin-top:4px">'+
+   items.slice(0,60).map(x=>'<div>• '+esc(x.relativePath||x.path||x.name)+
+     ' — '+esc(x[reasonKey]||'')+' ('+fmtSize351(x.size)+')</div>').join('')+
+   (items.length>60?'<div>… තව '+(items.length-60)+'ක්</div>':'')+
+   '</div></details>':'';
+ const summary='✅ '+esc(sourceLabel)+' load වුණා! Files <b>'+counts.found+
+   '</b>න් <b>'+counts.imported+'</b>ක් ගත්තා'+
+   (skippedCount?' · skip <b>'+skippedCount+'</b>':'')+
+   '<br>🖼 රූප <b>'+counts.images+'</b> · 🎞 Clips <b>'+counts.clips+'</b>'+
+   (rotated?' · 🔄 rotate හදන clips <b>'+rotated+'</b>':'')+
+   '<br>🏆 Award video: <b>'+(awardClip?'ඇත':'නැත')+'</b> · 📊 Charts <b>'+
+   ((project.charts&&project.charts.length)||0)+'</b> · 🎵 Music: '+(music?'ඇත':'නැත')+
+   ' · 🔊 Audio <b>'+counts.audio+'</b> · 🗂 Data <b>'+counts.data+
+   '</b> · 📦 වෙනත්/unsupported <b>'+counts.other+'</b>'+
+   (large.length?'<br><span style="color:#fbbf24">⚠ ලොකු files '+large.length+
+     'ක් තියෙනවා (500MB ට වැඩි) — load/export ටිකක් වෙලා යන්න පුළුවන්: '+
+     large.slice(0,4).map(e=>esc(e.name)+' ('+fmtSize351(e.size||(e.file?e.file.size:0))+')').join(', ')+'</span>':'')+
+   listHtml('⚠ Decode කරන්න බැරි වුණු files — හේතුව',unsupported,'reason')+
+   listHtml('⚠ Skip වුණු files — හේතුව',skippedDetails,'reason');
+ $('detect').innerHTML=summary;
+ const ad=$('autoDetect');if(ad)ad.innerHTML=summary;
+ window.__importSummary351=counts;
+ dataLoaded=true;afterLoad();setPreviewSize();drawAt(playT);
+ const ab=$('autoBtn');if(ab)ab.disabled=false;
+ return counts}
+loadImportedFiles=async function(list,meta){
+ const entries=(list||[]).map(f=>({name:f.name,path:f.relativePath||f.name,
+   size:f.size||0,mime:f.mime||'',url:f.url,thumbUrl:f.thumbUrl||null,
+   convertedUrl:f.convertedUrl||null,nativeDuration:f.nativeDuration||0,
+   nativeWidth:f.nativeWidth||0,nativeHeight:f.nativeHeight||0,
+   nativeRotation:f.nativeRotation||0}));
+ if(!entries.length&&!(meta&&meta.skipped)){
+   folderStatus('⚠ Folder එකේ files හම්බවුණේ නැහැ.');return}
+ return processEntries351(entries,meta||{},'Folder එකම')};
+loadFiles=async function(files){
+ const entries=[...(files||[])].map(f=>({name:f.name,
+   path:f.webkitRelativePath||f.name,size:f.size||0,mime:f.type||'',file:f}));
+ if(!entries.length)return;
+ setStatus('Data load වෙනවා… files '+entries.length+'ක් (ඕනෑම type එකක්)');
+ return processEntries351(entries,{},'Files')};
+/* file pickers accept ANY file */
+document.querySelectorAll('input[type="file"]').forEach(inp=>{
+ try{inp.setAttribute('accept','*/*')}catch(e){}});
+window.__cvm351={classify351,ext351,fmtSize351,magicKind351,processEntries351};
+})();
+</script>
+
 </body></html>

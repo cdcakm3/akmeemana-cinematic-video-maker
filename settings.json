@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.31.9",
-  "appVersion": "3.5.0",
-  "minAppVersion": "3.5.0",
-  "notesSi": "v3.5.0 VOX documentary techniques: torn-paper chapter/title cards + wavy kinetic text (වචනයෙන් වචනයට reveal, key word එකට marker highlight), smooth camera (ease-in → hold → ease-out, shake නැහැ), තෝරගත්ත photo moments වලට විතරක් old polaroid frames tape/pin එක්ක, වැදගත්ම chart value එකටයි පළමු big number එකටයි විතරක් red thread + red marker circle highlight, cards/photos යට cinematic depth shadow animation, හැම frame එකටම එකම final colour correction එක. හොඳම ටික විතරයි, story එක පිළිවෙළට, text title-safe area එක ඇතුළේ subject වහන්නේ නැහැ, Abhaya Libre සිංහල font එක, sound balance, minimize කළත් background වැඩේ යනවා, export progress 0% ඉඳන් frames ගාණට හරියටම. App එකේ නම Cinematic Video Maker. Voice-over නැහැ, slides as-is නැහැ, නිලධාරී ගණන පෙන්වන්නේ නැහැ.",
+  "settingsVersion": "2026.12.31.10",
+  "appVersion": "3.5.1",
+  "minAppVersion": "3.5.1",
+  "notesSi": "v3.5.1 ANY file import: ඕනෑම extension/MIME එකක් ගන්නවා, decode try කරනවා, skip වෙන්නේ නැහැ නිහඬව — decode බැරි files නම+හේතුව+size එකත් එක්ක ලැයිස්තු කරනවා. Folder caps 2GB/file, 4GB total. HEVC .MOV poster frame එක native ගන්නවා, HEIC JPG වලට convert කරනවා. v3.5.0 VOX documentary techniques: torn-paper chapter/title cards + wavy kinetic text (වචනයෙන් වචනයට reveal, key word එකට marker highlight), smooth camera (ease-in → hold → ease-out, shake නැහැ), තෝරගත්ත photo moments වලට විතරක් old polaroid frames tape/pin එක්ක, වැදගත්ම chart value එකටයි පළමු big number එකටයි විතරක් red thread + red marker circle highlight, cards/photos යට cinematic depth shadow animation, හැම frame එකටම එකම final colour correction එක. හොඳම ටික විතරයි, story එක පිළිවෙළට, text title-safe area එක ඇතුළේ subject වහන්නේ නැහැ, Abhaya Libre සිංහල font එක, sound balance, minimize කළත් background වැඩේ යනවා, export progress 0% ඉඳන් frames ගාණට හරියටම. App එකේ නම Cinematic Video Maker. Voice-over නැහැ, slides as-is නැහැ, නිලධාරී ගණන පෙන්වන්නේ නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": false,
