@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.31.6",
-  "appVersion": "3.3.3",
-  "minAppVersion": "3.3.3",
-  "notesSi": "v3.3.3 වැඩේ ආරක්ෂා කිරීම: update වුණාට කලින් වැඩේ නැති වෙන්නේ නැහැ. හිස් timeline එකකින් save කරපු වැඩේ overwrite වෙන්නේ නැහැ, backup 3ක් තියෙනවා, app එක open කරද්දී 'කලින් වැඩේ තියෙනවා' කියලා Resume button එක එනවා. ඒ folder එකම ආයෙත් select කළාම clips auto match වෙලා trim/rotate/order ඔක්කොම ඒ විදියටම එනවා. v3.3.2 Pro Colour Grade: DaVinci node pipeline එකෙන් grade වෙනවා — 1 Levels/exposure (shot matching, S-curve, highlight rolloff, shadow lift), 2 White Balance (clip එකින් එක cast එක neutral කරනවා), 3 Creative Look (LUT/power grade presets: Documentary Pro default, Teal-Gold, Warm Film, Clean Broadcast, Moody + intensity slider), 4 Colour Contrast (teal shadows / gold highlights, 60/30/10 colour design: 60% deep teal-charcoal, 30% warm skin/earth, 10% gold accent), 5 Skin Protection (skin orange/green වෙන්නේ නැහැ), 6 Sharpening + halation/bloom, 7 Vignette + fine grain. Editor එකේ node chain එකයි hold කරලා Before/After compare එකයි තියෙනවා. Preview එකෙයි offline export එකෙයි එකම grade එක. Smart text input එකට අදාළව විතරයි, voice-over නැහැ, slides as-is නැහැ. Reference gaps: saturation vignette + lum-vs-sat colour density, per-chapter colour intent, two-music ambient→epic constant-power crossfade (music-ambient / music-epic files), whoosh low-pass −14dB, Style Lock + Ambient Lock panel, map border/highlight sweep, floating documents, blueprint, smoke/ink/page-turn transitions, subtle rain/birds, puppet micro-sway. 3D documentary transitions: Infinite Portal Loop, 2.5D Parallax Projection, Shutter Reveal, Track Matte Match Cut, Foreground Blur Divider — AUTO rotation එකේ tasteful විදියට. Editing Style Skill: grade+transitions+text+speed style එක නමක් දාලා save/load කරන්න පුළුවන්. Per-scene Regenerate/Fix button එකෙන් එක scene එකක් විතරක් හදනවා, අනිත් timeline එක වෙනස් වෙන්නේ නැහැ.",
+  "settingsVersion": "2026.12.31.7",
+  "appVersion": "3.4.0",
+  "minAppVersion": "3.4.0",
+  "notesSi": "v3.4.0 Quality Rebuild: හොඳම ටික විතරයි (shake/blur/duplicate/quality අඩු clips-images අයින් කරනවා, අත්‍යවශ්‍ය data/charts විතරයි, තෝරගත්ත/අයින් කළ ටික පෙන්වනවා, override කරන්න පුළුවන්). Story එක පිළිවෙළට: hook → භූමිය → දෛනික කැපවීම → ප්‍රගතිය → විශේෂ වැඩසටහන් → සම්මානය → ප්‍රණාමය. Text frame එක ඇතුළේ title-safe area එකේ, කැපෙන්නේ නැහැ, subject වහන්නේ නැහැ, අනවශ්‍ය text නැහැ, professional කෙටි text. ලස්සන සිංහල display font එකක් (Abhaya Libre) embed කරලා තියෙනවා. Sound balance + loudness normalize, SFX සද්දේ අඩුයි. App එක minimize කළත් background එකේ වැඩේ යනවා (අලුත් APK එක ඕනේ). Export progress bar එක 0% ඉඳන් හරියටම frames ගාණට යනවා. App එකේ නම Cinematic Video Maker. Voice-over නැහැ, slides as-is නැහැ, නිලධාරී ගණන පෙන්වන්නේ නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": false,
@@ -15,7 +15,7 @@
     "introDur": "18",
     "chartDur": "9",
     "resSel": "1920x1080",
-    "musicVol": "0.22",
+    "musicVol": "0.16",
     "fxSmooth": true,
     "fxStabilise": true,
     "fxAutoRotate": true,
