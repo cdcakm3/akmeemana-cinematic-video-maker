@@ -1,13 +1,13 @@
 {
-  "settingsVersion": "2026.12.31.2",
-  "appVersion": "3.2.4",
-  "minAppVersion": "3.2.4",
-  "notesSi": "v3.2.4: Lag නැති offline export — හැම frame එකම හරියටම 30fps වෙලාවට අඳලා encode කරනවා, realtime capture නැහැ. Progress frame ගාණෙන් පේනවා, cancel කරන්න පුළුවන්, file එක සම්පූර්ණද (duration එක හරිද) බලලයි save කරන්නේ. Folder select, smart text, UPDATE button එක එහෙමමයි.",
+  "settingsVersion": "2026.12.31.3",
+  "appVersion": "3.3.0",
+  "minAppVersion": "3.3.0",
+  "notesSi": "v3.3.0 Documentary mode: Netflix documentary look එක default AUTO style එක. Cold open hook, newspaper/archive clippings, Sri Lanka → අක්මීමන map animation, chapter cards, dark cinematic grade + grain + letterbox, depth parallax photo planes. Sound design (whoosh/riser/impact/paper/map ping) export එකටත් mix වෙනවා, music ducking එක්ක. Smart text input එකට අදාළව විතරයි, voice-over නැහැ.",
   "effects": {
     "fx3d": true,
-    "fxStars": true,
+    "fxStars": false,
     "fxRays": true,
-    "fxLaser": true,
+    "fxLaser": false,
     "fxShine": true,
     "fxCamera": true,
     "fitFive": true,
@@ -18,7 +18,8 @@
     "musicVol": "0.22",
     "fxSmooth": true,
     "fxStabilise": true,
-    "fxAutoRotate": true
+    "fxAutoRotate": true,
+    "fxGrain": true
   },
   "project": {
     "title": "අපේ ගමන… අපේ කැපවීම… අපේ ජයග්‍රහණය!",
@@ -216,6 +217,6 @@
       "thanks": "ඔබ නිසායි — ඔබ සැමට අපේ ප්‍රණාමය!"
     }
   },
-  "template": "gala",
+  "template": "doc",
   "forceApply": true
 }
