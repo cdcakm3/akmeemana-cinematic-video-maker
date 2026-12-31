@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.30.12",
-  "appVersion": "3.2.2",
-  "minAppVersion": "3.2.2",
-  "notesSi": "v3.2.2: Smart text — input එකට අදාළව, ඕනේ තැන විතරක් text දානවා (title, section, chart labels, big-number label, award, closing). අනවශ්‍ය දේවල් නැහැ, daily clips උඩ text නැහැ. Editor එකේ Text: Smart/Off/All තෝරන්න පුළුවන්. Voice-over නැහැ, slides නැහැ.",
+  "settingsVersion": "2026.12.31.1",
+  "appVersion": "3.2.3",
+  "minAppVersion": "3.2.3",
+  "notesSi": "v3.2.3: Phone එකේ folder එකම select කරන්න පුළුවන් — ලොකු 📁 Folder button එකෙන් folder එකම අරගෙන ඇතුළේ images/clips/music/data.json ඔක්කොම auto load වෙනවා. Folder picker එකට අලුත් APK එක (v3.2.3) ඕනේ; පරණ app එකේ folder select වෙන්නේ නැහැ, Files select එක වැඩ කරනවා. Smart text, staged AUTO, UPDATE button එක එහෙමමයි. Voice-over නැහැ, slides නැහැ.",
   "effects": {
     "fx3d": true,
     "fxStars": true,

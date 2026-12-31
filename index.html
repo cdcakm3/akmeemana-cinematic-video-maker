@@ -69,7 +69,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </style></head><body>
 <div id="app">
 <div id="topbar">
- <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v3.2.2</span>
+ <div class="logo">🎬 Akmeemana Cinematic Editor</div><span class="ver" id="verPill">v3.2.3</span>
  <div id="steps"><span class="step on" id="st1">1 · Data folder එක</span><span class="step" id="st2">2 · Preview</span><span class="step" id="st3">3 · Export</span></div>
  <div class="sp"></div><div id="status">මුලින්ම data folder එක select කරන්න. Timeline එක auto හැදෙනවා.</div>
  <button id="undoBtn" title="Undo">↩ Undo</button><button id="redoBtn" title="Redo">↪ Redo</button>
@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.2.2';
+const W=1920,H=1080,APP_VERSION='3.2.3';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -3486,6 +3486,165 @@ buildTimelineAuto=function(){_buildAutoPrev322();
  sel.onchange=()=>{textMode=sel.value;
   try{localStorage.setItem('akmeemanaTextMode',textMode)}catch(e){}
   drawAt(playT);saveWork()};
+})();
+
+
+/* ================================================================
+   v3.2.3 — whole-folder selection on phone.
+   Android: native ACTION_OPEN_DOCUMENT_TREE via AndroidBridge.pickFolder()
+   (needs the v3.2.3 APK — old WebView wrapper cannot pick a folder).
+   Desktop/Chrome: showDirectoryPicker, else webkitdirectory input.
+   Imported files are served by the wrapper at
+   https://akmeemana.local/imported/... (CORS + range) so canvas
+   export is not tainted and video seeking works.
+   ================================================================ */
+function folderStatus(msg){
+ try{setStatus(msg)}catch(e){}
+ const d=$('autoDetect');if(d)d.innerHTML=msg;
+}
+async function loadImportedFiles(list,meta){
+ if(!list||!list.length){folderStatus('⚠ Folder එකේ media files හම්බවුණේ නැහැ. Images / clips තියෙන folder එකක් select කරන්න.');return}
+ releaseMedia(images);releaseMedia(videos);releaseMedia(awardClip?[awardClip]:[]);
+ folderStatus('📁 Folder එක load වෙනවා… files '+list.length+'ක්');
+ images=[];videos=[];awardClip=null;let music=false,failed=0,idx=0;
+ for(const f of list){idx++;
+  try{
+   const path=f.relativePath||f.name,lower=path.toLowerCase(),url=f.url;
+   if(lower.endsWith('data.json')){
+     try{const r=await fetch(url);project={...project,...JSON.parse(await r.text())}}catch(e){console.warn('data.json',e)}
+     continue}
+   if(/\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(f.name)){
+     const img=new Image();img.crossOrigin='anonymous';img.decoding='async';img.src=url;
+     const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);setTimeout(()=>r(false),6000)});
+     if(ok){const small=downscaleImage(img,1280);
+       images.push({id:uid(),name:f.name,path,el:small,thumb:smallThumb(small),url});
+       if(small!==img)img.src='';
+     }else failed++;
+     continue}
+   if(/\.(mp4|webm|mov|mkv|m4v|3gp)$/i.test(f.name)){
+     const v=document.createElement('video');
+     v.crossOrigin='anonymous';v.muted=true;v.playsInline=true;v.preload='metadata';v.loop=false;v.src=url;
+     const ok=await new Promise(r=>{v.onloadedmetadata=()=>r(isFinite(v.duration)&&v.videoWidth>0);
+       v.onerror=()=>r(false);setTimeout(()=>r(isFinite(v.duration)&&v.videoWidth>0),4000)});
+     const vw=v.videoWidth||0,vh=v.videoHeight||0,portrait=vh>vw&&vw>0;
+     const nameRot=/rotat(e|ed)?[-_ ]?(90|270|180)|sideways|පැත්තට/i.test(path)?90:0;
+     const item={id:uid(),name:f.name,path,el:v,url,duration:ok?v.duration:6,ok,
+       scene:sceneOf(path),vw,vh,portrait,autoRotate:nameRot||(portrait?90:0),thumb:null};
+     if(ok){try{v.currentTime=Math.min(0.6,Math.max(0.1,v.duration/3));
+       await new Promise(r=>{v.onseeked=r;setTimeout(r,900)});
+       item.thumb=smallThumb(v)}catch(e){}}
+     v.preload='none';v.pause();
+     if(lower.includes('award'))awardClip=item;else videos.push(item);
+     continue}
+   if(/\.(mp3|wav|m4a|ogg|aac)$/i.test(f.name)){
+     if(lower.includes('music')){const ma=$('musicAudio');ma.crossOrigin='anonymous';ma.src=url;music=true}
+     continue}
+  }catch(e){failed++;console.warn('imported file skipped',f&&f.name,e)}
+  if(idx%4===0){folderStatus('📁 Folder එක load වෙනවා… '+idx+' / '+list.length);await yieldUI()}
+ }
+ images.sort((a,b)=>a.path.localeCompare(b.path));
+ videos.sort((a,b)=>a.path.localeCompare(b.path));
+ const badList=videos.filter(v=>!v.ok),bad=badList.length;
+ const rotated=videos.filter(v=>v.autoRotate).length;
+ const skipped=(meta&&meta.skipped)||0;
+ $('detect').innerHTML='✅ Folder එකම load වුණා!<br>🖼 රූප <b>'+images.length+'</b> · 🎞 Clips <b>'+videos.length+'</b>'
+  +(rotated?' · 🔄 පැත්තට හැරිලා තිබුණු clips <b>'+rotated+'</b>ක් auto හරි අතට හරවනවා':'')
+  +'<br>🏆 Award video: <b>'+(awardClip?'ඇත':'නැත')+'</b> · 📊 Charts <b>'+(project.charts?project.charts.length:0)+'</b> · 🎵 Music: '+(music?'ඇත':'නැත')
+  +(skipped?'<br><span style="color:#fbbf24">⚠ Files '+skipped+'ක් skip කළා (ගොඩක් ලොකුයි / support නැති type එකක්).</span>':'')
+  +(failed?'<br><span style="color:#fbbf24">⚠ Files '+failed+'ක් load වුණේ නැහැ (අනිත් ඒවා හරි).</span>':'')
+  +(bad?'<br><span style="color:#fbbf24">⚠ Clips '+bad+'ක් decode වෙන්නේ නැහැ (.MOV/HEVC වෙන්න පුළුවන්): '
+    +badList.slice(0,4).map(v=>esc(v.name)).join(', ')+(bad>4?'…':'')
+    +'<br>ඒවා video එකට දාන්නේ නැහැ. පුළුවන් නම් MP4 (H.264) වලට convert කරලා දාන්න.</span>':'');
+ dataLoaded=true;afterLoad();setPreviewSize();drawAt(playT);
+ const ad=$('autoDetect');if(ad)ad.innerHTML=$('detect').innerHTML;
+ const ab=$('autoBtn');if(ab)ab.disabled=false;
+}
+/* callbacks from the Android wrapper */
+window.__onAndroidFolderPicked=function(json,metaJson){
+ try{
+   const list=typeof json==='string'?JSON.parse(json):json;
+   const meta=metaJson?(typeof metaJson==='string'?JSON.parse(metaJson):metaJson):{};
+   loadImportedFiles(list,meta);
+ }catch(e){console.warn(e);folderStatus('⚠ Folder එක load කරන්න බැරි වුණා. ආයෙත් select කරන්න.')}
+};
+window.__onAndroidFolderProgress=function(done,total,name){
+ folderStatus('📁 Folder එකෙන් files ගන්නවා… '+done+' / '+total+(name?' · '+esc(name):''));
+};
+window.__onAndroidFolderError=function(msg){
+ folderStatus('⚠ '+esc(msg||'Folder එක select කරන්න බැරි වුණා. ආයෙත් try කරන්න.'));
+};
+async function pickFolderWhole(){
+ /* 1) Android native tree picker (v3.2.3 APK) */
+ if(window.AndroidBridge&&typeof AndroidBridge.pickFolder==='function'){
+   folderStatus('📁 Folder එක select කරන්න…');
+   try{AndroidBridge.pickFolder();return}catch(e){console.warn(e)}
+ }
+ /* 2) Desktop Chrome / Edge directory picker */
+ if(window.showDirectoryPicker){
+   try{
+     const dir=await window.showDirectoryPicker();
+     const files=[];
+     async function walk(handle,prefix){
+       for await(const entry of handle.values()){
+         const rel=prefix?prefix+'/'+entry.name:entry.name;
+         if(entry.kind==='directory')await walk(entry,rel);
+         else if(entry.kind==='file'){
+           const f=await entry.getFile();
+           try{Object.defineProperty(f,'webkitRelativePath',{value:dir.name+'/'+rel})}catch(e){}
+           files.push(f);
+         }
+       }
+     }
+     folderStatus('📁 Folder එක load වෙනවා…');
+     await walk(dir,'');
+     await loadFiles(files);
+     const ad=$('autoDetect');if(ad)ad.innerHTML=$('detect').innerHTML;
+     const ab=$('autoBtn');if(ab)ab.disabled=false;
+     return;
+   }catch(e){
+     if(e&&e.name==='AbortError')return; /* user cancelled */
+     console.warn('showDirectoryPicker failed, falling back',e);
+   }
+ }
+ /* 3) webkitdirectory input (desktop browsers; not old Android WebView) */
+ const inp=$('autoFolder')||$('folderInput');
+ if(inp)inp.click();
+}
+window.pickFolderWhole=pickFolderWhole;
+/* big clear buttons on the AUTO screen + editor panel */
+(function(){
+ function styleBig(label,text){
+   if(!label)return;
+   label.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:19px;font-weight:900;'
+     +'padding:18px 14px;border-radius:16px;text-align:center;cursor:pointer;margin:8px 0';
+   const inp=label.querySelector('input');
+   label.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=''});
+   label.insertBefore(document.createTextNode(text),inp||null);
+ }
+ const autoFolder=$('autoFolder'),autoFiles=$('autoFiles');
+ if(autoFolder){
+   const lab=autoFolder.closest('label');
+   styleBig(lab,'📁 1 · Folder එකම select කරන්න');
+   if(lab)lab.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();pickFolderWhole()},true);
+ }
+ if(autoFiles){
+   const lab=autoFiles.closest('label');
+   styleBig(lab,'🖼 Files select කරන්න');
+   /* label+input default behaviour already opens the multi-file picker */
+ }
+ const panelFolder=$('folderInput');
+ if(panelFolder){
+   const lab=panelFolder.closest('label');
+   if(lab){
+     lab.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent='📁 Folder එකම select කරන්න'});
+     lab.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();pickFolderWhole()},true);
+   }
+ }
+ const panelFiles=$('filesInput');
+ if(panelFiles){
+   const lab=panelFiles.closest('label');
+   if(lab)lab.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent='🖼 Files select කරන්න'});
+ }
 })();
 
 </script></body></html>
