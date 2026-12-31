@@ -143,7 +143,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.5.1';
+const W=1920,H=1080,APP_VERSION='3.6.0';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -620,7 +620,6 @@ bindAudioFile('musicInput','musicAudio');
 /* ---------- designed motion-graphics scenes (no raw slides) ---------- */
 const FACTS=[
  {value:63,suffix:'',label:'ග්‍රාම නිලධාරී වසම්',sub:'අක්මීමන කොට්ඨාසය පුරා'},
- {value:137,suffix:'',label:'ගම්මාන',sub:'ජනතාවට සමීප සේවයක්'},
  {value:89956,suffix:'',label:'ජනගහනය',sub:'අප සේවය කරන ජනතාව'},
  {value:40,suffix:'',label:'QR ඩිජිටල් සේවා',sub:'එක scan එකකින් සේවා රැසක්'},
  {value:100,suffix:'%',label:'විගණන අනුකූලතාව',sub:'විනිවිදභාවය සහ වගකීම'}];
@@ -1296,7 +1295,7 @@ function drawChart(it,t,local){
         gap=(1400-bw*ch.values.length)/(ch.values.length+1),base=866;
   // animated grid
   ctx.save();
-  for(let gi=0;gi<=4;gi++){const gy=base-gi*132;
+  for(let gi=0;gi<=4;gi++){const gy=base-gi*112;
    ctx.strokeStyle='rgba(255,255,255,'+(gi?0.10:0.4)+')';ctx.lineWidth=gi?2:3;
    ctx.setLineDash(gi?[8,10]:[]);
    ctx.beginPath();ctx.moveTo(246,gy);ctx.lineTo(1674,gy);ctx.stroke();
@@ -2403,7 +2402,7 @@ function mgOverlay31(it,t,local){
  ctx.save();
  const n=Math.round((preset==='festival'?40:preset==='neon'?26:20)*fxScale);
  for(let i=0;i<n;i++){
-  const seed=i*137.5,sp=.12+((i*29)%10)/38;
+  const seed=i*138.5,sp=.12+((i*29)%10)/38;
   const x=((seed+t*sp*60)%(W+80))-40;
   const y=(i*211.3+Math.sin(t*.7+i)*26)%H;
   const r=1+((i*17)%4);
@@ -6399,9 +6398,7 @@ function drawMap(it,t,local){
   stLines('අක්මීමන',560,782,520,900,64,'#ffd75a',local,lp);
   stRule(560,812,340,local,lp+.5);
   const f63=(typeof FACTS!=='undefined'?FACTS:[]).find(f=>f.value===63);
-  const f137=(typeof FACTS!=='undefined'?FACTS:[]).find(f=>f.value===137);
-  const sub=[f63?f63.value+' '+f63.label:'',f137?f137.value+' '+f137.label:'']
-   .filter(Boolean).join(' · ');
+  const sub=f63?f63.value+' '+f63.label:'';
   if(sub)stLines(sub,560,872,760,700,42,'#ffffff',local,lp+.75);
  }
 }
@@ -7672,7 +7669,7 @@ function atmosphere332(t,local){
  ctx.strokeStyle='rgba(190,220,255,.20)';ctx.lineWidth=2;ctx.lineCap='round';
  const n=low?26:58;
  for(let i=0;i<n;i++){
-  const seed=i*137.5;
+  const seed=i*138.5;
   const x=((seed+t*230)%(W+240))-120;
   const y=((seed*2.7+t*620)%(H+160))-80;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-9,y+34);ctx.stroke()}
@@ -9489,6 +9486,455 @@ document.querySelectorAll('input[type="file"]').forEach(inp=>{
  try{inp.setAttribute('accept','*/*')}catch(e){}});
 window.__cvm351={classify351,ext351,fmtSize351,magicKind351,processEntries351};
 })();
+
+/* ================================================================
+   v3.6.0 — DATA MOTION GRAPHICS (PPT data only)
+   User direction: daily videos/images are NOT used. Only the exact
+   PPT/data.json data, exact chart titles verbatim (nothing invented,
+   never shortened to a made-up name), shown focus-by-focus with
+   laser/shine arrays and animated motion-graphics charts, in order:
+   Title -> Award -> 63 divisions + 89,956 population (villages
+   count removed everywhere) -> revenue -> projects -> certificates
+   -> infrastructure -> livelihood -> rural committees -> mobile
+   services -> audit/QR -> feedback -> closing.
+   Works with a folder containing only data.json (or no media at
+   all). Toggle on the AUTO screen; default ON. Keeps balanced
+   sound, background work, truthful progress, work preservation,
+   UPDATE button, offline complete export, Cinematic Video Maker.
+   No voice-over, no slides as-is, officer count never shown.
+   ================================================================ */
+(function(){
+const DATA360_KEY='cvmDataMode360';
+let dataMode360=true;
+try{const v=localStorage.getItem(DATA360_KEY);if(v!==null)dataMode360=v==='1'}catch(e){}
+window.__dataMode360=()=>dataMode360;
+/* exact PPT/data.json fallback data — titles verbatim */
+const CH360=[
+ {type:'bar',title:'ආදායම් එකතු කිරීමේ ප්‍රගතිය',unit:'රු. මිලියන',labels:['2023','2024','2025'],values:[21.17,19.58,28.44],highlight:'+45.26%'},
+ {type:'bar',title:'සංවර්ධන ව්‍යාපෘති ප්‍රගතිය',unit:'ව්‍යාපෘති',labels:['2023','2024','2025'],values:[7,92,205],highlight:'2025 වටිනාකම රු. මිලියන 208.82'},
+ {type:'bar',title:'උපපැන්න / විවාහ / මරණ සහතික නිකුත් කිරීම',unit:'',labels:['2023','2024','2025'],values:[9045,10905,12919],highlight:'සේවය ජනතාවට සමීප විය'},
+ {type:'bar',title:'යටිතල පහසුකම් සහ ග්‍රාමීය සංවර්ධනය',unit:'',labels:['විදුලිය','පානය ජලය','මාර්ග','සනීපාරක්ෂක','බස් නැවතුම්'],values:[45,20,16,30,10],highlight:'100% ප්‍රගතිය'},
+ {type:'bar',title:'ජීවනෝපාය සහ ව්‍යවසාය සංවර්ධනය',unit:'',labels:['ජීවනෝපාය','නව ව්‍යවසායකයින්','තාක්ෂණ පුහුණුව','මූල්‍ය පහසුකම්','නව කර්මාන්ත'],values:[536,360,40,30,24],highlight:'100% ප්‍රගතිය'},
+ {type:'pie',title:'ග්‍රාමීය කමිටු වැඩසටහන් 2025',unit:'',labels:['ආර්ථික සවිබල ගැන්වීම','සමාජීය සහ අධ්‍යාපනික','සෞඛ්‍ය සහ පරිසරය','ප්‍රජා දායකත්වය'],values:[333,276,258,179],highlight:'සමස්ත වැඩසටහන් 1,046'},
+ {type:'bar',title:'ජංගම සේවා ප්‍රතිලාභීන්',unit:'',labels:['ඔප්පු ජංගම සේවය','කර්මාන්ත ජංගම සේවය','ප්‍රජා සමෘද්ධි ජංගම සේවය'],values:[173,250,379],highlight:'ප්‍රතිලාභීන් 802'},
+ {type:'progress',title:'විගණන අනුකූලතාව සහ ඩිජිටල් සේවා',unit:'',labels:['විගණන අනුකූලතාව %','කියුආර් සේවා'],values:[100,40],max:[100,40],highlight:'විනිවිදභාවය සහ පහසුව'},
+ {type:'bar',title:'සේවාලාභී ප්‍රතිචාර',unit:'',labels:['සෑහීමකට පත්','සාමාන්‍ය','අසතුටු'],values:[592,53,1],highlight:'විශ්වාසය ශක්තිමත් විය'}];
+const norm360=s=>String(s||'').replace(/[\u200c\u200d\s]/g,'');
+function chart360(spec){
+ const all=(typeof project!=='undefined'&&project.charts)||[];
+ const byTitle=all.find(c=>norm360(c.title)===norm360(spec.title));
+ const out=JSON.parse(JSON.stringify(spec));
+ if(byTitle)out.title=byTitle.title; /* exact title verbatim from data.json/PPT */
+ return out;}
+function buildData360(){
+ try{pushUndo()}catch(e){}
+ fx.fxLaser=true;fx.fxShine=true;fx.fxRays=true;fx.fxCamera=true;
+ const T=(sub,name,dur,extra)=>mkItem('data360',name,dur,Object.assign(
+  {sub360:sub,captionOn:false,text:'',transition:'zoomthrough',transDur:.95,
+   curvePreset:'overshoot',grade:'cinematic'},extra||{}));
+ /* SEPARATE SEGMENTS in order — user joins them later himself.
+    No intro/outro/title/closing, no transitions: clean start/end
+    frames on every segment for easy joining. */
+ timeline=[
+  T('award',project.award,5.6,{transition:'none',transDur:0}),
+  T('facts','ග්‍රාම නිලධාරී වසම් · ජනගහනය',5.6,{transition:'none',transDur:0}),
+  ...CH360.map((s,i)=>{const ch=chart360(s);
+   return T('chart',ch.title,i===0?7.2:6.4,
+    {chart360:ch,chartIdx:null,transition:'none',transDur:0})})];
+ timeline.forEach((it,i)=>{it.seg360=i+1});
+ selectedId=timeline[0]&&timeline[0].id;playT=0;
+ if(typeof renderTimeline==='function')renderTimeline();
+ if(typeof renderProps==='function')renderProps();
+ try{saveWork()}catch(e){}
+ setStatus('📊 Segments '+timeline.length+'ක් පිළිවෙළට හැදුණා — PPT data විතරයි. EXPORT ALL SEGMENTS ඔබලා වෙන වෙනම MP4 ගන්න.');
+ renderSegments360();
+ return timeline}
+const _buildAutoPrev360=buildTimelineAuto;
+buildTimelineAuto=function(){
+ if(dataMode360||(!images.length&&!(videos||[]).filter(v=>v!==awardClip).length)){
+  return buildData360()}
+ return _buildAutoPrev360()};
+/* ---------- drawing helpers ---------- */
+const cv360=(n,x)=>typeof curve31==='function'?curve31(n,clamp(x,0,1)):easeInOut(clamp(x,0,1));
+const fmt360=(v,dec)=>Number(v).toLocaleString('en-US',
+ {minimumFractionDigits:dec||0,maximumFractionDigits:dec||0});
+function bg360(t,local,seed){
+ const g=ctx.createRadialGradient(960,430,80,960,620,1250);
+ g.addColorStop(0,'#12264d');g.addColorStop(.55,'#071633');g.addColorStop(1,'#020817');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ /* glow dot array */
+ ctx.save();
+ for(let r=0;r<9;r++)for(let c=0;c<16;c++){
+  const x=90+c*116,y=90+r*112;
+  const tw=.5+.5*Math.sin(t*1.6+r*1.3+c*.7+seed);
+  ctx.globalAlpha=.05+.13*tw;ctx.fillStyle='#7dd3fc';
+  ctx.beginPath();ctx.arc(x,y,2.2+2*tw,0,7);ctx.fill()}
+ ctx.restore();
+ /* rotating light-ray array */
+ ctx.save();ctx.translate(960,540);ctx.rotate(t*.03+seed);
+ for(let i=0;i<12;i++){ctx.rotate(Math.PI/6);
+  const rg=ctx.createLinearGradient(0,0,1050,0);
+  rg.addColorStop(0,'rgba(255,215,90,.10)');rg.addColorStop(1,'rgba(255,215,90,0)');
+  ctx.fillStyle=rg;ctx.beginPath();ctx.moveTo(0,0);
+  ctx.lineTo(1050,-46);ctx.lineTo(1050,46);ctx.closePath();ctx.fill()}
+ ctx.restore();
+ /* laser array: thin beams sweeping */
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<5;i++){
+  const y=170+i*185+Math.sin(t*1.4+i*1.9+seed)*42;
+  const lg=ctx.createLinearGradient(0,y,W,y);
+  lg.addColorStop(0,'rgba(56,189,248,0)');
+  lg.addColorStop(.5,'rgba(56,189,248,'+(.10+.08*Math.sin(t*2+i))+')');
+  lg.addColorStop(1,'rgba(255,215,90,0)');
+  ctx.fillStyle=lg;ctx.fillRect(0,y-1.6,W,3.2)}
+ ctx.restore();
+ /* shine sweep */
+ const sp=((t*.14+seed*.1)%1.5)-.25,sx=sp*(W+800)-400;
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ const sg=ctx.createLinearGradient(sx-260,0,sx+260,0);
+ sg.addColorStop(0,'rgba(255,255,255,0)');
+ sg.addColorStop(.5,'rgba(255,244,200,.13)');
+ sg.addColorStop(1,'rgba(255,255,255,0)');
+ ctx.fillStyle=sg;ctx.transform(1,0,-.32,1,0,0);
+ ctx.fillRect(sx-260,0,520,H);ctx.restore();
+ /* letterbox */
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,52);ctx.fillRect(0,H-52,W,52)}
+function panel360(local){
+ const p=cv360('whip',local/.8);
+ ctx.save();ctx.globalAlpha=clamp(p,0,1);ctx.translate(0,(1-p)*34);
+ ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=44;ctx.shadowOffsetY=18;
+ const g=ctx.createLinearGradient(150,104,1770,976);
+ g.addColorStop(0,'rgba(10,28,64,.92)');g.addColorStop(1,'rgba(3,10,30,.94)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(150,104,1620,872,34);ctx.fill();
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ ctx.strokeStyle='rgba(212,175,55,.75)';ctx.lineWidth=2.6;
+ ctx.beginPath();ctx.roundRect(150,104,1620,872,34);ctx.stroke();
+ ctx.restore()}
+function focusCam360(local,dur,n,centers){
+ /* camera focus push: ease toward each element in turn, mild so
+    text stays inside the title-safe area */
+ if(fx.fxCamera===false||!n)return;
+ const seg=dur/n,fi=clamp(Math.floor(local/seg),0,n-1);
+ const fp=cv360('acceldecel',(local-fi*seg)/Math.min(seg,1.1));
+ const from=centers[Math.max(0,fi-1)]||960,to=centers[fi]||960;
+ const cx=lerp(from,to,fi===0?1:fp);
+ const zoom=1.018+.02*Math.sin(clamp(local/dur,0,1)*Math.PI);
+ ctx.translate(960,540);ctx.scale(zoom,zoom);
+ ctx.translate(-960+clamp((960-cx)*.16,-54,54),-540)}
+function laserTo360(x,y,local,delay,color){
+ const p=cv360('whip',(local-delay)/.55);if(p<=0)return;
+ const sx=150,sy=976;
+ const ex=lerp(sx,x,p),ey=lerp(sy,y,p);
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ ctx.strokeStyle=color||'rgba(56,189,248,.85)';ctx.lineWidth=3;
+ ctx.shadowColor=color||'#38bdf8';ctx.shadowBlur=16;
+ ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+ ctx.fillStyle='#fff7d6';ctx.beginPath();ctx.arc(ex,ey,6,0,7);ctx.fill();
+ if(p>=1){const rp=((local-delay-.55)*.9)%1;
+  ctx.strokeStyle='rgba(255,215,90,'+(.8*(1-rp))+')';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(x,y,18+rp*54,0,7);ctx.stroke()}
+ ctx.restore()}
+function head360(ch,local){
+ /* exact chart title verbatim + exact unit; nothing invented */
+ stLines(ch.title,246,224,1120,900,60,'#ffffff',local,.12,'left');
+ if(stClean(ch.unit))stLines(ch.unit,246,284,700,700,38,'#ffe9a8',local,.4,'left');
+ stRule(470,306,448,local,.55)}
+function pill360(text,local,delay){
+ if(!stClean(text))return;
+ const p=cv360('overshoot',(local-delay)/.8);if(p<=0)return;
+ ctx.save();ctx.translate(1428,206);ctx.scale(clamp(p,0,1.08),clamp(p,0,1.08));
+ ctx.shadowColor='rgba(34,197,94,.55)';ctx.shadowBlur=26;
+ ctx.fillStyle='rgba(8,52,32,.94)';
+ ctx.beginPath();ctx.roundRect(-282,-58,564,116,58);ctx.fill();
+ ctx.shadowBlur=0;ctx.strokeStyle='#22c55e';ctx.lineWidth=3;
+ ctx.beginPath();ctx.roundRect(-282,-58,564,116,58);ctx.stroke();
+ ctx.restore();
+ stLines(text,1428,222,530,900,36,'#bbf7d0',local,delay)}
+function drawChart360(it,t,local){
+ const ch=it.chart360||CH360[0],vals=ch.values||[],n=vals.length;
+ bg360(t,local,vals.length);
+ const centers=ch.type==='pie'?vals.map((_,i)=>i===0?620:1280)
+  :ch.type==='progress'?vals.map(()=>910)
+  :vals.map((_,i)=>{const bw=Math.min(230,1160/Math.max(n,1)),
+     gap=(1400-bw*n)/(n+1);return 260+gap+i*(bw+gap)+bw/2});
+ ctx.save();focusCam360(local,it.dur,n,centers);
+ panel360(local);head360(ch,local);
+ const focus=clamp(Math.floor(local/(it.dur/Math.max(n,1))),0,n-1);
+ if(ch.type==='pie'){
+  const total=vals.reduce((a,b)=>a+b,0)||1;let ang=-Math.PI/2;
+  const cx=620,cy=618,R=262;
+  vals.forEach((v,i)=>{
+   const sp=cv360('acceldecel',(local-.45-i*.34)/1.15);
+   const sweep=(v/total)*Math.PI*2*clamp(sp,0,1);
+   const mid=ang+(v/total)*Math.PI;
+   const off=i===focus?22:0;
+   ctx.save();ctx.translate(Math.cos(mid)*off,Math.sin(mid)*off);
+   ctx.beginPath();ctx.moveTo(cx,cy);
+   ctx.arc(cx,cy,i===focus?R+16:R,ang,ang+sweep);ctx.closePath();
+   ctx.fillStyle=CHART_COLORS[i%7];
+   ctx.shadowColor=i===focus?CHART_COLORS[i%7]:'rgba(0,0,0,.5)';
+   ctx.shadowBlur=i===focus?42:12;ctx.fill();ctx.shadowBlur=0;
+   ctx.strokeStyle='#04122e';ctx.lineWidth=6;ctx.stroke();ctx.restore();
+   if(i===focus)laserTo360(cx+Math.cos(mid)*(R+16),cy+Math.sin(mid)*(R+16),
+     local,.45+i*.34,CHART_COLORS[i%7]);
+   ang+=(v/total)*Math.PI*2});
+  ctx.fillStyle='#071633';ctx.beginPath();ctx.arc(cx,cy,138,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(212,175,55,.7)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(cx,cy,138,0,7);ctx.stroke();
+  ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='900 78px sans-serif';
+  ctx.fillText(fmt360(total*cv360('odometer',local/(it.dur*.62))),cx,cy+28);
+  vals.forEach((v,i)=>{const y=424+i*124;
+   const lp=cv360('whip',(local-.55-i*.34)/.7);
+   ctx.save();ctx.globalAlpha=clamp(lp,0,1);ctx.translate((1-lp)*90,0);
+   if(typeof bcGlass==='function')bcGlass(1030,y-58,600,102,20,i===focus?1:.85);
+   ctx.fillStyle=CHART_COLORS[i%7];
+   ctx.beginPath();ctx.roundRect(1064,y-28,46,46,10);ctx.fill();
+   ctx.textAlign='right';ctx.fillStyle=i===focus?'#ffd75a':'#fff';
+   ctx.font='900 54px sans-serif';
+   ctx.fillText(fmt360(v*cv360('odometer',(local-.55-i*.34)/1.2)),1596,y+18);
+   ctx.restore();
+   stLines(ch.labels[i],1136,y+2,340,800,30,i===focus?'#ffd75a':'#ffffff',
+     local,.55+i*.34,'left')});
+ }else if(ch.type==='progress'){
+  vals.forEach((v,i)=>{
+   const max=(Array.isArray(ch.max)?ch.max[i]:ch.max)||100,y=452+i*252;
+   const raw=clamp((local-.5-i*.55)/(it.dur*.52),0,1);
+   const fp=cv360('acceldecel',raw);
+   const settle=1+.014*Math.sin(raw*Math.PI)*(1-raw);
+   stLines(ch.labels[i],400,y-26,980,800,48,i===focus?'#ffd75a':'#ffffff',
+     local,.45+i*.55,'left');
+   ctx.save();
+   ctx.fillStyle=CHART_COLORS[i%7];
+   ctx.beginPath();ctx.arc(330,y+62,30,0,7);ctx.fill();
+   ctx.fillStyle='rgba(255,255,255,.13)';
+   ctx.beginPath();ctx.roundRect(400,y+26,1000,74,37);ctx.fill();
+   const bw=1000*clamp(v/max,0,1)*clamp(fp*settle,0,1.02);
+   if(bw>8){const g=ctx.createLinearGradient(400,0,1400,0);
+    g.addColorStop(0,'#8a6410');g.addColorStop(.6,'#d4af37');g.addColorStop(1,'#ffe9a8');
+    ctx.fillStyle=g;ctx.shadowColor='rgba(255,215,90,.75)';ctx.shadowBlur=24;
+    ctx.beginPath();ctx.roundRect(400,y+26,Math.min(bw,1000),74,37);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle='#fff7d6';ctx.shadowColor='#ffd75a';ctx.shadowBlur=30;
+    ctx.beginPath();ctx.arc(400+Math.min(bw,1000),y+63,17,0,7);ctx.fill();
+    ctx.shadowBlur=0}
+   ctx.textAlign='left';ctx.fillStyle='#ffd75a';ctx.font='900 92px sans-serif';
+   ctx.fillText(fmt360(v*fp)+(max===100?'%':''),1440,y+96);
+   ctx.restore();
+   if(i===focus)laserTo360(400+Math.min(bw,1000),y+63,local,.5+i*.55)});
+ }else{
+  const max=Math.max(...vals)*1.18||1,base=824;
+  const bw=Math.min(230,1160/Math.max(n,1)),gap=(1400-bw*n)/(n+1);
+  ctx.save();
+  for(let gi=0;gi<=4;gi++){const gy=base-gi*112;
+   ctx.strokeStyle='rgba(255,255,255,'+(gi?.10:.42)+')';ctx.lineWidth=gi?2:3;
+   ctx.setLineDash(gi?[8,10]:[]);ctx.beginPath();
+   ctx.moveTo(246,gy);ctx.lineTo(1674,gy);ctx.stroke();ctx.setLineDash([]);
+   ctx.textAlign='right';ctx.fillStyle='rgba(199,210,232,.85)';
+   ctx.font='600 30px sans-serif';
+   ctx.fillText(fmt360(max*gi/4),232,gy+10)}
+  ctx.restore();
+  vals.forEach((v,i)=>{
+   const raw=clamp((local-.45-i*.42)/(it.dur*.5),0,1);
+   const bp=cv360('overshoot',raw); /* bar grow with overshoot */
+   const h=Math.max(0,448*(v/max)*bp),x=260+gap+i*(bw+gap),y=base-h;
+   ctx.save();
+   ctx.shadowColor=i===focus?'rgba(255,215,90,.9)':'rgba(0,0,0,.55)';
+   ctx.shadowBlur=i===focus?46:18;ctx.shadowOffsetY=12;
+   const g=ctx.createLinearGradient(0,y,0,base);
+   g.addColorStop(0,i===focus?'#fff3c4':'#ffe9a8');
+   g.addColorStop(.35,'#d4af37');g.addColorStop(1,'#6e4f08');
+   ctx.fillStyle=g;ctx.beginPath();
+   ctx.roundRect(x,y,bw,Math.max(h,4),16);ctx.fill();
+   ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+   /* shine stripe travelling up the focused bar */
+   if(i===focus&&h>30){ctx.save();ctx.beginPath();
+    ctx.roundRect(x,y,bw,h,16);ctx.clip();
+    const sy=base-((local*.55)%1)*(h+160);
+    const sg2=ctx.createLinearGradient(0,sy-70,0,sy+70);
+    sg2.addColorStop(0,'rgba(255,255,255,0)');
+    sg2.addColorStop(.5,'rgba(255,255,255,.45)');
+    sg2.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=sg2;ctx.fillRect(x,sy-70,bw,140);ctx.restore()}
+   const dec=v<100&&v%1?2:0;
+   const vp=cv360('overshoot',(local-.95-i*.42)/.7);
+   if(vp>0){ctx.save();ctx.translate(x+bw/2,y-58);
+    ctx.scale(clamp(vp,0,1.1),clamp(vp,0,1.1));
+    ctx.fillStyle='rgba(3,10,30,.94)';
+    ctx.beginPath();ctx.roundRect(-112,-44,224,80,40);ctx.fill();
+    ctx.strokeStyle=i===focus?'#ffd75a':'rgba(212,175,55,.8)';
+    ctx.lineWidth=i===focus?3.4:2.4;
+    ctx.beginPath();ctx.roundRect(-112,-44,224,80,40);ctx.stroke();
+    ctx.textAlign='center';ctx.fillStyle='#ffd75a';ctx.font='900 46px sans-serif';
+    ctx.fillText(fmt360(v*clamp(bp,0,1),dec),0,17);ctx.restore()}
+   ctx.restore();
+   stLines(ch.labels[i],x+bw/2,base+62,bw+gap-18,800,n>3?31:40,
+     i===focus?'#ffd75a':'#ffffff',local,.5+i*.42);
+   if(i===focus)laserTo360(x+bw/2,Math.max(y-58,190),local,.45+i*.42)});
+ }
+ pill360(ch.highlight,local,it.dur*.58);
+ ctx.restore()}
+function bigText360(lines,local,seed,t){
+ bg360(t,local,seed);
+ lines.forEach((ln,i)=>{
+  const p=cv360('overshoot',(local-.35-i*.5)/1);
+  if(p<=0)return;
+  ctx.save();ctx.globalAlpha=clamp(p,0,1);
+  ctx.translate(960,470+i*150);ctx.scale(.9+.1*clamp(p,0,1.05),.9+.1*clamp(p,0,1.05));
+  ctx.translate(-960,-(470+i*150));ctx.restore();
+  stLines(ln.text,960,470+i*150,1560,900,ln.size,ln.color,local,.35+i*.5)});
+ stRule(960,470+lines.length*150-64,620,local,.35+lines.length*.5)}
+function drawData360(it,t,local){
+ const sub=it.sub360||'chart';
+ if(sub==='title'){
+  bigText360([{text:project.title,size:88,color:'#ffd75a'},
+   {text:project.subtitle,size:54,color:'#ffffff'}],local,1,t);return}
+ if(sub==='award'){
+  bg360(t,local,2);
+  const p=cv360('overshoot',(local-.3)/1.1);
+  ctx.save();ctx.translate(960,392);ctx.scale(clamp(p,0,1.06),clamp(p,0,1.06));
+  ctx.shadowColor='rgba(255,215,90,.8)';ctx.shadowBlur=54;
+  ctx.fillStyle='#ffd75a';ctx.textAlign='center';
+  ctx.font='900 250px sans-serif';ctx.fillText('2',0,88);ctx.restore();
+  laserTo360(960,392,local,.5);
+  stLines(project.award,960,668,1500,900,56,'#ffffff',local,1);
+  stRule(960,806,560,local,1.7);return}
+ if(sub==='facts'){
+  bg360(t,local,3);panel360(local);
+  const facts=[{v:63,label:'ග්‍රාම නිලධාරී වසම්',x:590},
+               {v:89956,label:'ජනගහනය',x:1330}];
+  facts.forEach((f,i)=>{
+   const p=cv360('odometer',(local-.45-i*.6)/(it.dur*.55));
+   ctx.save();ctx.textAlign='center';
+   ctx.shadowColor='rgba(255,215,90,.65)';ctx.shadowBlur=34;
+   ctx.fillStyle='#ffd75a';ctx.font='900 '+(i?128:190)+'px sans-serif';
+   ctx.fillText(fmt360(f.v*p),f.x,560);ctx.restore();
+   stLines(f.label,f.x,672,620,900,58,'#ffffff',local,.8+i*.6);
+   laserTo360(f.x,470,local,.45+i*.6)});
+  stLines(project.subtitle,960,852,1300,700,46,'#ffe9a8',local,2.1);
+  return}
+ if(sub==='closing'){
+  bigText360([{text:project.closing,size:84,color:'#ffd75a'},
+   {text:project.title,size:50,color:'#ffffff'}],local,4,t);return}
+ drawChart360(it,t,local)}
+const _drawItemBasePrev360=drawItemBase;
+drawItemBase=function(it,t,local){
+ if(it&&it.kind==='data360'){drawData360(it,t,local);return}
+ _drawItemBasePrev360(it,t,local)};
+/* ---------- toggle UI (AUTO screen + editor templates) ---------- */
+function paint360(){
+ document.querySelectorAll('[data-data360btn]').forEach(b=>{
+  b.textContent=dataMode360
+   ?'📊 Data motion graphics: ON (PPT data විතරයි)'
+   :'📊 Data motion graphics: OFF';
+  b.classList.toggle('on',dataMode360)})}
+function mount360(){
+ const hosts=[];
+ const auto=$('autoScreen');
+ if(auto){const card=auto.firstElementChild;if(card)hosts.push(card)}
+ const tpl=$('templates');if(tpl)hosts.push(tpl);
+ hosts.forEach(h=>{
+  if(h.querySelector('[data-data360btn]'))return;
+  const b=document.createElement('button');
+  b.setAttribute('data-data360btn','1');
+  b.style.cssText='width:100%;margin-top:12px;padding:14px;border-radius:14px;'+
+   'font-size:17px;font-weight:800;cursor:pointer';
+  b.onclick=()=>{dataMode360=!dataMode360;
+   try{localStorage.setItem(DATA360_KEY,dataMode360?'1':'0')}catch(e){}
+   paint360();buildTimelineAuto();drawAt(0);
+   setStatus(dataMode360
+    ?'📊 Data motion graphics ON — PPT data විතරක්, exact නම් වලින් charts animate වෙනවා.'
+    :'Data motion graphics OFF — කලින් style එක.')};
+  h.appendChild(b)});
+ paint360()}
+mount360();
+setTimeout(mount360,600);setTimeout(mount360,1800);
+/* ---------- segment list + EXPORT ALL / single ---------- */
+const segFile360=i=>'segment-'+String(i+1).padStart(2,'0')+'.mp4';
+const _saveBlobPrev360=saveBlob;
+saveBlob=async function(blob,filename){
+ return _saveBlobPrev360(blob,window.__segFile360||filename)};
+let exportingSeg360=false;
+async function exportSegment360(i){
+ if(exportingSeg360||exporting)return false;
+ const segs=timeline.filter(x=>x.kind==='data360');
+ const seg=segs[i];if(!seg)return false;
+ exportingSeg360=true;
+ const savedTimeline=timeline,savedPlayT=playT;
+ try{
+  timeline=[Object.assign({},seg,{transition:'none',transDur:0})];
+  selectedId=timeline[0].id;playT=0;
+  window.__segFile360=segFile360(i);
+  setStatus('🎬 Segment '+(i+1)+'/'+segs.length+' export වෙනවා: '+seg.name);
+  await exportVideo(false);
+  return true;
+ }finally{
+  window.__segFile360=null;timeline=savedTimeline;playT=savedPlayT;
+  exportingSeg360=false;
+  if(typeof renderTimeline==='function')renderTimeline();
+  renderSegments360();drawAt(playT)}}
+async function exportAllSegments360(){
+ if(exportingSeg360||exporting)return;
+ if(!timeline.some(x=>x.kind==='data360'))buildData360();
+ const n=timeline.filter(x=>x.kind==='data360').length;
+ for(let i=0;i<n;i++){
+  setStatus('🎬 EXPORT ALL — segment '+(i+1)+' / '+n);
+  const ok=await exportSegment360(i);
+  if(!ok)break;
+  const o=$('autoScreen');if(o&&i<n-1)o.style.display='none';
+  await new Promise(r=>setTimeout(r,700));}
+ setStatus('✅ Segments '+n+'ම වෙන වෙනම export වුණා: segment-01.mp4 … '+
+  segFile360(n-1)+' — පිළිවෙළට join කරන්න.')}
+function renderSegments360(){
+ const host=$('segments360');if(!host)return;
+ const segs=timeline.filter(x=>x.kind==='data360');
+ if(!segs.length){host.style.display='none';return}
+ host.style.display='block';
+ host.innerHTML='<b style="color:#ffd75a">🎞 Segments — පිළිවෙළට, වෙන වෙනම</b>'+
+  '<div class="small">Intro/outro නැහැ. හැම segment එකක්ම clean start/end — පස්සේ ඔයාම join කරන්න.</div>';
+ const list=document.createElement('div');
+ list.style.cssText='max-height:240px;overflow:auto;margin:8px 0;text-align:left';
+ segs.forEach((seg,i)=>{
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;gap:8px;align-items:center;margin:5px 0';
+  const label=document.createElement('span');
+  label.style.cssText='flex:1;font-size:15px';
+  label.textContent=String(i+1).padStart(2,'0')+' · '+seg.name+' ('+seg.dur.toFixed(1)+'s)';
+  const prev=document.createElement('button');prev.textContent='▶';
+  prev.title='Preview';prev.style.cssText='padding:8px 14px';
+  prev.onclick=()=>{let acc=0;for(const x of timeline){if(x===seg)break;acc+=x.dur}
+   playT=acc+.01;drawAt(playT);if(typeof play==='function')play()};
+  const exp=document.createElement('button');
+  exp.textContent='⬇ '+segFile360(i);exp.style.cssText='padding:8px 14px';
+  exp.onclick=()=>exportSegment360(i);
+  row.appendChild(label);row.appendChild(prev);row.appendChild(exp);
+  list.appendChild(row)});
+ host.appendChild(list);
+ const all=document.createElement('button');
+ all.className='primary';all.id='exportAllSeg360';
+ all.style.cssText='width:100%;font-size:21px;padding:18px;border-radius:16px;font-weight:900';
+ all.textContent='🎬 EXPORT ALL SEGMENTS ('+segs.length+' MP4)';
+ all.onclick=exportAllSegments360;
+ host.appendChild(all)}
+function mountSegments360(){
+ const auto=$('autoScreen');
+ if(auto&&!$('segments360')){
+  const card=auto.firstElementChild;
+  if(card){const d=document.createElement('div');d.id='segments360';
+   d.style.cssText='margin-top:14px;background:rgba(8,20,48,.85);'+
+    'border:1px solid rgba(212,175,55,.55);border-radius:16px;padding:14px';
+   card.appendChild(d)}}
+ renderSegments360()}
+const _mount360Prev=mount360;
+mount360=function(){_mount360Prev();mountSegments360()};
+mountSegments360();
+setTimeout(mountSegments360,700);setTimeout(mountSegments360,1900);
+window.__exportSegment360=exportSegment360;
+window.__exportAllSegments360=exportAllSegments360;
+
+window.__cvm360={buildData360,CH360,chart360,exportSegment360,exportAllSegments360,renderSegments360,
+ get on(){return dataMode360}};
+})();
+
 </script>
 
 </body></html>
