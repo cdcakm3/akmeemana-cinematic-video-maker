@@ -1,8 +1,8 @@
 {
-  "settingsVersion": "2026.12.31.1",
-  "appVersion": "3.2.3",
-  "minAppVersion": "3.2.3",
-  "notesSi": "v3.2.3: Phone එකේ folder එකම select කරන්න පුළුවන් — ලොකු 📁 Folder button එකෙන් folder එකම අරගෙන ඇතුළේ images/clips/music/data.json ඔක්කොම auto load වෙනවා. Folder picker එකට අලුත් APK එක (v3.2.3) ඕනේ; පරණ app එකේ folder select වෙන්නේ නැහැ, Files select එක වැඩ කරනවා. Smart text, staged AUTO, UPDATE button එක එහෙමමයි. Voice-over නැහැ, slides නැහැ.",
+  "settingsVersion": "2026.12.31.2",
+  "appVersion": "3.2.4",
+  "minAppVersion": "3.2.4",
+  "notesSi": "v3.2.4: Lag නැති offline export — හැම frame එකම හරියටම 30fps වෙලාවට අඳලා encode කරනවා, realtime capture නැහැ. Progress frame ගාණෙන් පේනවා, cancel කරන්න පුළුවන්, file එක සම්පූර්ණද (duration එක හරිද) බලලයි save කරන්නේ. Folder select, smart text, UPDATE button එක එහෙමමයි.",
   "effects": {
     "fx3d": true,
     "fxStars": true,
