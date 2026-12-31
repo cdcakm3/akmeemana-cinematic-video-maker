@@ -142,7 +142,7 @@ input[type=range]{padding:0}input[type=checkbox]{width:auto}label{font-size:12px
 </div></div>
 <script>
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=1920,H=1080,APP_VERSION='3.3.0';
+const W=1920,H=1080,APP_VERSION='3.3.1';
 const SETTINGS_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/settings.json','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/settings.json'];
 const APP_HTML_URLS=['https://raw.githubusercontent.com/cdcakm3/akmeemana-cinematic-video-maker/main/index.html','https://raw.githubusercontent.com/cdcakm2-ai/akmeemana-cinematic-video-maker/main/index.html'];
 $('verPill').textContent='v'+APP_VERSION;
@@ -5718,6 +5718,20 @@ async function encodeMusicOffline(muxer,totSec){
      noise(t0,1.3,'bandpass',400,2600,.10)}
     else if(e.kind==='shimmer'){[1318,1760,2349].forEach((f,i)=>
      tone(t0+i*.13,.85,'sine',f,null,.09))}
+    else if(e.kind==='hit'){tone(t0,1,'sine',160,44,.6);
+     noise(t0,.45,'lowpass',1100,null,.26);
+     [1568,2093].forEach((fr,i)=>tone(t0+.06+i*.1,.7,'sine',fr,null,.08))}
+    else if(e.kind==='roomtone'){
+     /* Premiere-style room tone bed under everything, very low */
+     const rdur=Math.min(e.dur||totSec,totSec);
+     const rsrc=off.createBufferSource();rsrc.buffer=nb;rsrc.loop=true;
+     const rlp=off.createBiquadFilter();rlp.type='lowpass';rlp.frequency.value=420;
+     const rg=off.createGain();rg.gain.setValueAtTime(0,t0);
+     rg.gain.linearRampToValueAtTime(.05,t0+1.6);
+     rg.gain.setValueAtTime(.05,Math.max(t0+1.6,t0+rdur-1.2));
+     rg.gain.linearRampToValueAtTime(0,t0+rdur);
+     rsrc.connect(rlp);rlp.connect(rg);rg.connect(out);
+     rsrc.start(t0);rsrc.stop(t0+rdur+.05)}
    });
   }
   const rendered=await off.startRendering();
@@ -6472,6 +6486,564 @@ if(typeof mgPreset!=='undefined')mgPreset='documentary';
  /* documentary is the default AUTO template */
  template='doc';if(typeof markTemplate==='function')markTemplate();
 })();
+
+
+/* ================================================================
+   v3.3.1 — DOCUMENTARY POLISH (storyboard workflow)
+   Reference workflow: script → visual references → storyboard →
+   layered cutout preparation → After Effects animation →
+   Premiere sound design. Implemented with code, no slides as-is:
+   1) Storyboard-driven AUTO: explicit stages in UI progress
+      (script/story → references/media → scenes → animation →
+      sound → export) + scene list from data chapters.
+   2) Photoshop-style layered cutout parallax: blurred background
+      layer + foreground subject cutout (torn-edge paper frame,
+      drop shadow, edge glow, tape/pin, halftone/paper texture)
+      moving at different speeds = 2.5D documentary depth.
+   3) After Effects-style: null-object camera + subtle wiggle,
+      easing speed graphs everywhere, mask reveals (circle/line),
+      track-matte reveal for smart text.
+   4) Premiere-style sound: layered SFX + room tone + music
+      ducking, synced hits on chart peaks / big numbers / award.
+   Smart text only from input. No voice-over. Officer count
+   never shown. Offline export / verified save unchanged.
+   ================================================================ */
+const SB331_STAGES=[
+ {id:'script',icon:'📝',label:'Script / Story'},
+ {id:'refs',icon:'🖼',label:'References / Media'},
+ {id:'scenes',icon:'🎞',label:'Storyboard / Scenes'},
+ {id:'anim',icon:'🎥',label:'Animation'},
+ {id:'sound',icon:'🔊',label:'Sound Design'},
+ {id:'export',icon:'📤',label:'Export'}];
+let sb331Active=-1,sb331Done=false;
+function sb331SceneList(){
+ if(!timeline.length)return '';
+ const kindIcon={coldopen:'🎬',intro:'✨',title:'🏆',chapter:'📖',section:'📖',
+  map:'🗺',newspaper:'📰',chart:'📊',bignumber:'🔢',video:'🎞',image:'🖼',
+  award:'🏆',closing:'🙏'};
+ let acc=0;const rows=timeline.map(it=>{
+  const start=acc;acc+=it.dur;
+  const name=String(it.name||it.kind).replace(/[<>&"]/g,'').slice(0,42);
+  return '<div style="display:flex;gap:8px;justify-content:space-between;'+
+   'padding:2px 0;border-bottom:1px solid rgba(212,175,55,.14)">'+
+   '<span>'+(kindIcon[it.kind]||'🎞')+' '+name+'</span>'+
+   '<span style="color:#ffe9a8;white-space:nowrap">'+fmtT(start)+' · '+
+   it.dur.toFixed(1)+'s</span></div>'}).join('');
+ return '<div style="text-align:left;margin-top:8px;max-height:150px;overflow:auto;'+
+  'font-size:12px;color:#c7d2e8">'+rows+'</div>'}
+function sb331Render(){
+ document.querySelectorAll('.sb331Panel').forEach(panel=>{
+  const chips=SB331_STAGES.map((s,i)=>{
+   const state=sb331Done||i<sb331Active?'done':i===sb331Active?'active':'todo';
+   const bg=state==='done'?'rgba(34,197,94,.22)':state==='active'?
+    'linear-gradient(90deg,#b8912a,#ffd75a)':'rgba(20,25,38,.9)';
+   const fg=state==='active'?'#141003':state==='done'?'#86efac':'#8fa3c8';
+   return '<span style="display:inline-flex;align-items:center;gap:5px;'+
+    'padding:7px 10px;border-radius:999px;font-size:12px;font-weight:800;'+
+    'background:'+bg+';color:'+fg+';border:1px solid rgba(212,175,55,.45)">'+
+    (state==='done'?'✅':s.icon)+' '+(i+1)+' · '+s.label+'</span>'}).join(
+    '<span style="color:#d4af37;font-weight:900">›</span>');
+  panel.innerHTML='<div style="font-weight:900;color:#ffe9a8;margin-bottom:8px">'+
+   '🎬 Storyboard workflow</div><div style="display:flex;flex-wrap:wrap;gap:6px;'+
+   'align-items:center;justify-content:center">'+chips+'</div>'+sb331SceneList()})}
+function sb331Set(idx,done){
+ sb331Active=idx;sb331Done=!!done;sb331Render()}
+function sb331Mount(){
+ const hosts=[];
+ const autoBtn=$('autoBtn');
+ if(autoBtn&&autoBtn.parentNode&&!$('sb331Auto')){
+  const d=document.createElement('div');d.id='sb331Auto';d.className='sb331Panel';
+  d.style.cssText='margin-top:16px;background:rgba(4,12,30,.72);border:1px solid '+
+   'rgba(212,175,55,.5);border-radius:16px;padding:14px';
+  autoBtn.parentNode.insertBefore(d,autoBtn.nextSibling);hosts.push(d)}
+ const card=$('exportCard');
+ if(card&&!$('sb331Export')){
+  const d=document.createElement('div');d.id='sb331Export';d.className='sb331Panel';
+  d.style.cssText='margin-top:14px;text-align:left';
+  card.appendChild(d);hosts.push(d)}
+ if(hosts.length)sb331Render();
+ return hosts.length}
+/* storyboard stage follows the real staged-AUTO pipeline */
+const _setStagePrev331=setStage;
+setStage=function(stage,label,pct,done){
+ _setStagePrev331(stage,label,pct,done);
+ const map={cap:1,analyse:1,timeline:2,preview:3,'preview-ready':4,
+  export:5,saving:5,done:5,'export-cancel':5,'export-failed':5};
+ if(stage in map)sb331Set(map[stage],stage==='done');
+ else sb331Render()};
+const _autoCreatePrev331=autoCreate;
+autoCreate=async function(){
+ sb331Mount();sb331Set(0); /* script/story from input data first */
+ await new Promise(r=>setTimeout(r,60));
+ return _autoCreatePrev331()};
+const _buildAutoPrev331=buildTimelineAuto;
+buildTimelineAuto=function(){
+ _buildAutoPrev331();
+ sb331Mount();sb331Render()}; /* scene list from data chapters */
+/* --- After Effects null-object camera + subtle wiggle --- */
+function nullCam331(local,dur,seed){
+ const p=clamp(local/Math.max(dur,1),0,1);
+ const e=docCurve('acceldecel',p);
+ const wig=fx.fxCamera===false?0:1;
+ return{
+  x:lerp(-26,26,e)+wig*(Math.sin(local*1.7+seed)*4.5+Math.sin(local*4.3+seed*2)*1.6),
+  y:lerp(12,-12,e)+wig*(Math.cos(local*1.3+seed)*3.4+Math.sin(local*3.7+seed)*1.2),
+  scale:1.02+e*.075,
+  rot:wig*Math.sin(local*.55+seed)*.0035}}
+function tornPath331(x,y,w,h,seed){
+ const j=(i,amp)=>(srnd(seed*97+i*13)-.5)*2*amp;
+ const pts=[];
+ const nx=9,ny=6;
+ for(let i=0;i<=nx;i++)pts.push([x+w*i/nx,y+j(i,7)]);
+ for(let i=1;i<=ny;i++)pts.push([x+w+j(20+i,7),y+h*i/ny]);
+ for(let i=nx-1;i>=0;i--)pts.push([x+w*i/nx,y+h+j(40+i,7)]);
+ for(let i=ny-1;i>=1;i--)pts.push([x+j(60+i,7),y+h*i/ny]);
+ ctx.beginPath();
+ pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+ ctx.closePath()}
+function tape331(x,y,w,rot,alpha){
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=alpha;
+ ctx.fillStyle='rgba(238,222,170,.55)';
+ ctx.fillRect(-w/2,-17,w,34);
+ ctx.fillStyle='rgba(255,255,255,.20)';ctx.fillRect(-w/2,-17,w,9);
+ ctx.strokeStyle='rgba(120,96,40,.35)';ctx.lineWidth=1.4;
+ ctx.strokeRect(-w/2,-17,w,34);ctx.restore()}
+let _halftoneCache331=null;
+function halftone331(x,y,w,h,alpha,seed){
+ if(!_halftoneCache331){
+  _halftoneCache331=document.createElement('canvas');
+  _halftoneCache331.width=440;_halftoneCache331.height=320;
+  const g=_halftoneCache331.getContext('2d');g.fillStyle='#0c0e14';
+  const step=17;
+  for(let r=0;r<320/step;r++)for(let c=0;c<440/step;c++){
+   const rad=1.2+2.6*(c/(440/step))*(0.7+srnd(7+r*31+c)*.5);
+   g.beginPath();g.arc(c*step,r*step,rad,0,7);g.fill()}}
+ ctx.save();ctx.globalAlpha=alpha;
+ ctx.drawImage(_halftoneCache331,x,y,Math.min(w,440),Math.min(h,320));
+ ctx.restore()}
+/* --- Photoshop-style layered cutout: 2.5D parallax photo scene --- */
+function drawCutoutPhoto331(it,t,local){
+ const m=mediaOf(it);
+ docDesk(t);
+ const dur=Math.max(it.dur,1),p=clamp(local/dur,0,1);
+ const cam=nullCam331(local,dur,it.seed||3);
+ const inn=docCurve('overshoot',clamp(local/1.05,0,1));
+ const out=1-docCurve('acceldecel',clamp((p-.9)/.1,0,1));
+ /* background layer: blurred, dark, moves opposite + slower */
+ if(m&&m.el){
+  ctx.save();
+  ctx.translate(960-cam.x*.55,540-cam.y*.55);
+  ctx.scale(1.16+docCurve('acceldecel',p)*.05,1.16+docCurve('acceldecel',p)*.05);
+  ctx.translate(-960,-540);
+  /* Depth of field: focus pull — background blur eases as
+     attention moves to the foreground cutout */
+  /* DOF focus pull via cached small blur + darkening ease
+     (no full-res blur filter: preview stays smooth) */
+  const dof=docCurve('acceldecel',p);
+  ctx.globalAlpha=lerp(.5,.68,dof);
+  const ew=m.el.videoWidth||m.el.naturalWidth||m.el.width||1280,
+        eh=m.el.videoHeight||m.el.naturalHeight||m.el.height||720;
+  const bs=Math.max(W/ew,H/eh)*1.12;
+  try{const img=(typeof blurredBg==='function'&&blurredBg(m.el))||thumbOf(m.el),
+   dx=(W-ew*bs)/2,dy=(H-eh*bs)/2,dw=ew*bs,dh=eh*bs;
+   ctx.drawImage(img,dx,dy,dw,dh);
+   /* Graphic extension: mirrored edge fill beyond the photo
+      frame so the infinite camera can travel past its edges */
+   ctx.save();ctx.translate(dx,0);ctx.scale(-1,1);
+   ctx.drawImage(img,0,dy,dw,dh);ctx.restore();
+   ctx.save();ctx.translate(dx+dw*2,0);ctx.scale(-1,1);
+   ctx.drawImage(img,0,dy,dw,dh);ctx.restore();
+   ctx.save();ctx.translate(0,dy);ctx.scale(1,-1);
+   ctx.drawImage(img,dx,0,dw,dh);ctx.restore();
+   ctx.save();ctx.translate(0,dy+dh*2);ctx.scale(1,-1);
+   ctx.drawImage(img,dx,0,dw,dh);ctx.restore();
+  }catch(e){}
+  ctx.restore();ctx.filter='none';
+  ctx.fillStyle='rgba(3,5,12,'+lerp(.42,.26,dof).toFixed(3)+')';
+  ctx.fillRect(0,0,W,H)}
+ /* paper / halftone texture wash */
+ halftone331(70,120,430,300,.16,7);
+ halftone331(1420,660,430,300,.13,11);
+ /* mask reveal: circle expands from centre on entrance */
+ ctx.save();
+ if(local<1.15){
+  const mr=docCurve('whip',clamp(local/1.15,0,1))*1350;
+  ctx.beginPath();ctx.arc(960,540,Math.max(mr,1),0,7);ctx.clip()}
+ /* foreground subject cutout: centre crop, faster parallax */
+ const fw=1180,fh=680;
+ const fx0=960-fw/2+cam.x+(1-clamp(inn,0,1))*-130;
+ const fy0=540-fh/2+cam.y+(1-clamp(inn,0,1))*90;
+ ctx.save();
+ ctx.translate(960,540);ctx.scale(cam.scale,cam.scale);ctx.rotate(cam.rot);
+ ctx.translate(-960,-540);ctx.globalAlpha=clamp(Math.min(inn,1),0,1)*Math.max(out,.0);
+ /* cream paper backing, slightly larger, offset = cutout edge */
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.92)';ctx.shadowBlur=46;
+ ctx.shadowOffsetY=26;ctx.fillStyle='#efe7d2';
+ tornPath331(fx0-22,fy0-22,fw+44,fh+44,(it.seed||3)+1);ctx.fill();ctx.restore();
+ /* subject layer with edge glow */
+ ctx.save();
+ tornPath331(fx0,fy0,fw,fh,it.seed||3);ctx.clip();
+ if(m&&m.el){
+  const ew=m.el.videoWidth||m.el.naturalWidth||m.el.width||1280,
+        eh=m.el.videoHeight||m.el.naturalHeight||m.el.height||720;
+  const mrot=(m.el.videoWidth&&fx.fxAutoRotate!==false)?(m.autoRotate||0):0;
+  const sw=(mrot===90||mrot===270),rw=sw?eh:ew,rh=sw?ew:eh;
+  /* centre-subject crop, slow push inside the cutout */
+  const s=Math.max(fw/rw,fh/rh)*(1.10+docCurve('acceldecel',p)*.10);
+  ctx.translate(960+cam.x*.35,540+cam.y*.35);ctx.rotate(mrot*Math.PI/180);
+  try{ctx.filter='contrast(1.1) saturate(.94) brightness(.98)';
+   ctx.drawImage(thumbOf(m.el),-ew*s/2,-eh*s/2,ew*s,eh*s)}catch(e){}
+  ctx.filter='none';ctx.rotate(-mrot*Math.PI/180);
+  ctx.translate(-960-cam.x*.35,-540-cam.y*.35)}
+ const sh=ctx.createLinearGradient(fx0,fy0,fx0+fw,fy0+fh);
+ sh.addColorStop(0,'rgba(255,244,214,.13)');sh.addColorStop(.5,'rgba(255,255,255,0)');
+ sh.addColorStop(1,'rgba(0,0,0,.30)');
+ ctx.fillStyle=sh;ctx.fillRect(fx0,fy0,fw,fh);
+ halftone331(fx0+fw-330,fy0+fh-210,300,180,.10,5);
+ ctx.restore();
+ ctx.save();ctx.strokeStyle='rgba(255,215,90,.85)';ctx.lineWidth=3.4;
+ ctx.shadowColor='rgba(255,215,90,.65)';ctx.shadowBlur=16;
+ tornPath331(fx0,fy0,fw,fh,it.seed||3);ctx.stroke();ctx.restore();
+ tape331(fx0+120,fy0-14,190,-.5,.9);
+ tape331(fx0+fw-110,fy0-10,170,.45,.85);
+ /* red pin */
+ ctx.fillStyle='#b32318';ctx.beginPath();ctx.arc(960+cam.x,fy0-30,12,0,7);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.78)';ctx.beginPath();
+ ctx.arc(956+cam.x,fy0-34,4,0,7);ctx.fill();
+ ctx.restore(); /* camera */
+ /* small second cutout strip, fastest parallax (foreground) */
+ const others=images.filter(x=>x.id!==it.mediaId);
+ if(others.length>1&&local>.55){
+  const sm=others[(it.seed||0)%others.length];
+  const sp=clamp(docCurve('overshoot',clamp((local-.55)/1,0,1)),0,1);
+  const sx=1505+cam.x*1.7,sy=812+cam.y*1.4;
+  ctx.save();ctx.globalAlpha=sp*.96;
+  /* DOF: foreground strip starts soft, focus pulls sharp */
+  ctx.filter='blur('+lerp(7,0,docCurve('acceldecel',clamp((local-.55)/2.2,0,1))).toFixed(1)+'px)';
+  ctx.translate(sx,sy+(1-sp)*70);
+  ctx.rotate(.045+Math.sin(local*.6)*.006);
+  ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=34;ctx.shadowOffsetY=18;
+  ctx.fillStyle='#efe7d2';ctx.fillRect(-252,-162,504,324);
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.save();ctx.beginPath();ctx.rect(-236,-146,472,266);ctx.clip();
+  if(sm&&sm.el){const ew=sm.el.naturalWidth||sm.el.width||1280,
+    eh=sm.el.naturalHeight||sm.el.height||720;
+   const s=Math.max(472/ew,266/eh)*1.05;
+   try{ctx.filter='sepia(.22) contrast(1.07)';
+    ctx.drawImage(thumbOf(sm.el),-ew*s/2,-13-eh*s/2,ew*s,eh*s)}catch(e){}
+   ctx.filter='none'}
+  ctx.restore();
+  tape331(-190,-158,140,-.55,.9);
+  ctx.restore();ctx.filter='none'}
+ ctx.restore(); /* mask */
+ /* line-wipe mask edge sweeping with entrance */
+ if(local<1.3){
+  const lx=lerp(-80,W+80,docCurve('whip',clamp(local/1.3,0,1)));
+  ctx.save();ctx.strokeStyle='rgba(255,215,90,.8)';ctx.lineWidth=4;
+  ctx.shadowColor='rgba(255,215,90,.8)';ctx.shadowBlur=18;
+  ctx.beginPath();ctx.moveTo(lx,60);ctx.lineTo(lx-130,H-60);ctx.stroke();
+  ctx.restore()}
+ if(typeof shine==='function')shine(t);
+ if(typeof letterbox==='function')letterbox()}
+/* chapter planes get tape + halftone print detail */
+const _docPhotoPlanePrev331=docPhotoPlane;
+docPhotoPlane=function(m,x,y,w,h,tilt,alpha,local,depth){
+ _docPhotoPlanePrev331(m,x,y,w,h,tilt,alpha,local,depth);
+ if(alpha<=0)return;
+ ctx.save();ctx.globalAlpha=alpha;
+ tape331(x-w*.32,y-h/2-4,Math.min(150,w*.3),-.5,.85);
+ halftone331(x+w/2-170,y+h/2-110,150,90,.10,3);
+ ctx.restore()};
+/* --- track-matte reveal for smart text --- */
+const _stLinesPrev331=stLines;
+stLines=function(text,cx,y,maxW,weight,size,color,local,delay,align){
+ delay=delay||0;align=align||'center';
+ const raw=clamp((local-delay)/.95,0,1);
+ if(raw>=1||raw<=0)return _stLinesPrev331(text,cx,y,maxW,weight,size,color,local,delay,align);
+ const p=docCurve('whip',raw);
+ const x0=align==='left'?cx-14:cx-maxW/2-14;
+ /* Typography: big condensed titles, letter-tracking eases in */
+ try{if(size>=56){ctx.letterSpacing=((1-p)*22).toFixed(1)+'px';
+  if('fontStretch' in ctx)ctx.fontStretch='condensed'}}catch(e){}
+ const mw=(maxW+28)*p;
+ ctx.save();ctx.beginPath();
+ ctx.rect(x0,y-size*1.35,mw,size*3.4);ctx.clip();
+ const ret=_stLinesPrev331(text,cx,y,maxW,weight,size,color,local,delay,align);
+ ctx.restore();
+ try{ctx.letterSpacing='0px';if('fontStretch' in ctx)ctx.fontStretch='normal'}catch(e){}
+ /* glowing matte edge */
+ ctx.save();ctx.strokeStyle='rgba(255,215,90,.9)';ctx.lineWidth=3.4;
+ ctx.shadowColor='rgba(255,215,90,.85)';ctx.shadowBlur=14;
+ ctx.beginPath();ctx.moveTo(x0+mw,y-size*1.2);
+ ctx.lineTo(x0+mw-16,y+size*1.55);ctx.stroke();ctx.restore();
+ return ret};
+/* image scenes become layered cutouts in documentary mode */
+const _drawItemBasePrev331=drawItemBase;
+drawItemBase=function(it,t,local){
+ if(docOn()&&it.kind==='image'){
+  drawCutoutPhoto331(it,t,local);
+  try{if(typeof stOverlay==='function')stOverlay(it,t,local)}catch(e){}
+  return}
+ _drawItemBasePrev331(it,t,local)};
+/* --- Premiere-style sound: room tone + synced hits --- */
+let roomTone331=null;
+function roomToneStart331(){
+ if(roomTone331||fx.fxSfx===false)return;
+ try{
+  const ac=bcSfxCtx||(bcSfxCtx=new(window.AudioContext||window.webkitAudioContext)());
+  if(ac.state==='suspended')ac.resume();
+  const nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
+  const d=nb.getChannelData(0);let last=0;
+  for(let i=0;i<d.length;i++){const w=Math.random()*2-1;
+   last=(last+.02*w)/1.02;d[i]=last*3.2} /* brown-ish room tone */
+  const src=ac.createBufferSource();src.buffer=nb;src.loop=true;
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+  const g=ac.createGain();g.gain.value=0;
+  g.gain.linearRampToValueAtTime(.035,ac.currentTime+1.6);
+  src.connect(lp);lp.connect(g);g.connect(ac.destination);src.start();
+  roomTone331={src,g,ac};
+ }catch(e){}}
+function roomToneStop331(){
+ if(!roomTone331)return;
+ try{const{src,g,ac}=roomTone331;
+  g.gain.linearRampToValueAtTime(0,ac.currentTime+.7);
+  setTimeout(()=>{try{src.stop()}catch(e){}},800)}catch(e){}
+ roomTone331=null}
+const _bcSfxPrev331=bcSfx;
+bcSfx=function(kind){
+ if(kind==='hit'){_bcSfxPrev331('impact');
+  setTimeout(()=>{if(playing)_bcSfxPrev331('shimmer')},90);return}
+ if(kind==='roomtone'){roomToneStart331();return}
+ _bcSfxPrev331(kind)};
+const _bcSceneTickPrev331=bcSceneTick;
+bcSceneTick=function(t){
+ const cur=itemAt(t);
+ if(cur&&cur.index!==bcLastScene&&docOn()){
+  const it=cur.item;
+  if(it.kind==='coldopen')roomToneStart331();
+  /* synced hit when chart animation peaks / counter lands */
+  if(it.kind==='chart'||it.kind==='bignumber'){
+   const at=Math.max(120,it.dur*.65*1000);
+   setTimeout(()=>{if(playing)bcSfx('hit')},at)}
+  if(it.kind==='award')
+   setTimeout(()=>{if(playing)bcSfx('hit')},1350);
+  if(it.kind==='closing')
+   setTimeout(()=>roomToneStop331(),Math.max(400,it.dur*1000-900));
+ }
+ _bcSceneTickPrev331(t)};
+/* export mix schedule: room tone bed + peak hits (layered, ducked) */
+const _docSfxPrev331=window.__docSfxEvents;
+window.__docSfxEvents=function(){
+ const ev=_docSfxPrev331?_docSfxPrev331():[];
+ if(fx.fxSfx===false)return ev;
+ const tot=totalDur();
+ ev.push({t:0,kind:'roomtone',dur:tot});
+ let acc=0;
+ timeline.forEach(it=>{
+  const start=acc;acc+=it.dur;
+  if(it.kind==='chart')ev.push({t:start+it.dur*.65,kind:'hit'});
+  else if(it.kind==='bignumber')ev.push({t:start+it.dur*.6,kind:'hit'});
+  else if(it.kind==='award')ev.push({t:start+1.35,kind:'hit'});
+  else if(it.kind==='image')ev.push({t:start+.08,kind:'paper'});
+ });
+ return ev.filter(e=>e.t>=0&&e.t<tot)
+  .sort((a,b)=>a.t-b.t)};
+sb331Mount();
+
+/* ================================================================
+   v3.3.1b — SonduckFilm documentary motion graphics chapters:
+   Graphic Workflow (storyboard above), Depth (cutout parallax),
+   Infinite Camera Movement, Graphic Extension, Graphic
+   Animation, Typography, Depth of Field, Final Effects.
+   ================================================================ */
+/* --- Infinite camera: one continuous move through connected
+   scenes; camera never fully stops, velocity eases but the
+   drift is a function of global timeline time, so scene cuts
+   land inside the same moving 3D space. --- */
+function infiniteCam331(t){
+ const drift=(t*.011)%1;               /* slow continuous travel */
+ const sway=Math.sin(t*.21)*14+Math.sin(t*.53+1.7)*5;
+ const bob=Math.cos(t*.17)*9+Math.sin(t*.41)*3.5;
+ const push=1.045+Math.sin(t*.13)*.018; /* breathing dolly, never static */
+ return{x:sway+lerp(-16,16,drift),y:bob,scale:push,
+  rot:Math.sin(t*.09)*.0022}}
+const _drawItemBasePrev331b=drawItemBase;
+drawItemBase=function(it,t,local){
+ if(docOn()&&fx.fxCamera!==false&&
+    !['coldopen'].includes(it.kind)){
+  const c=infiniteCam331(t);
+  ctx.save();
+  ctx.translate(960+c.x,540+c.y);ctx.scale(c.scale,c.scale);
+  ctx.rotate(c.rot);ctx.translate(-960,-540);
+  _drawItemBasePrev331b(it,t,local);
+  ctx.restore();return}
+ _drawItemBasePrev331b(it,t,local)};
+/* --- Final Effects polish: subtle chromatic aberration,
+   moving light leak, vignette breath (grain+letterbox in
+   docGrade). Snapshot at quarter res = cheap, deterministic. --- */
+const _polishCanvas331=document.createElement('canvas');
+_polishCanvas331.width=480;_polishCanvas331.height=270;
+const _drawAtPrev331=drawAt;
+drawAt=function(t){
+ _drawAtPrev331(t);
+ if(!docOn()||!timeline.length)return;
+ if(typeof LOW_END!=='undefined'&&LOW_END&&!exporting){
+  /* phone preview: light leak only, no chromatic snapshot */
+  const cur0=itemAt(t);
+  const lp0=cur0?docCurve('acceldecel',clamp(cur0.local/Math.max(cur0.item.dur,1),0,1)):0;
+  const lx0=lerp(-420,W+420,lp0);
+  const leak0=ctx.createRadialGradient(lx0,240,40,lx0,300,760);
+  leak0.addColorStop(0,'rgba(255,186,92,.12)');leak0.addColorStop(1,'rgba(255,140,60,0)');
+  ctx.save();ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  ctx.globalCompositeOperation='screen';ctx.fillStyle=leak0;
+  ctx.fillRect(0,0,W,H);ctx.restore();
+  if(typeof updateTransport==='function')updateTransport(t);return}
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+ ctx.globalAlpha=1;ctx.filter='none';
+ try{
+  const g=_polishCanvas331.getContext('2d');
+  g.drawImage(canvas,0,0,480,270);
+  ctx.save();
+  ctx.globalCompositeOperation='screen';
+  ctx.globalAlpha=.055;ctx.filter='sepia(1) hue-rotate(-38deg) saturate(3)';
+  ctx.drawImage(_polishCanvas331,3.2,0,W,H);
+  ctx.globalAlpha=.045;ctx.filter='sepia(1) hue-rotate(150deg) saturate(3)';
+  ctx.drawImage(_polishCanvas331,-3.2,0,W,H);
+  ctx.restore();ctx.filter='none';
+ }catch(e){}
+ /* light leak drifting across frame, speed-curve pulse per scene */
+ const cur=itemAt(t);
+ const lp=cur?docCurve('acceldecel',clamp(cur.local/Math.max(cur.item.dur,1),0,1)):0;
+ const lx=lerp(-420,W+420,lp);
+ const leak=ctx.createRadialGradient(lx,180+Math.sin(t*.3)*90,40,lx,300,760);
+ leak.addColorStop(0,'rgba(255,186,92,.14)');
+ leak.addColorStop(.55,'rgba(255,140,60,.05)');
+ leak.addColorStop(1,'rgba(255,140,60,0)');
+ ctx.save();ctx.globalCompositeOperation='screen';
+ ctx.fillStyle=leak;ctx.fillRect(0,0,W,H);ctx.restore();
+ if(typeof updateTransport==='function')updateTransport(t)};
+
+
+/* ================================================================
+   v3.3.1c — Vox explainer + VaneMotion documentary polish.
+   Vox: bold explainer graphics, archive/photo treatment with
+   borders + source-style captions (input data only), circled /
+   arrow annotations on photos, clean data-viz big numbers
+   (existing charts), yellow highlight accent sparingly,
+   quick punchy cuts evidence <-> human moments.
+   VaneMotion: scene prep (storyboard), 3D camera smooth
+   transitions (infinite cam), in-world text (perspective +
+   scale with camera, not flat overlay), track matte, final
+   effects & colour grade pass (docGrade + polish above).
+   ================================================================ */
+const VOX_YELLOW='#ffd400';
+function voxAnnotate331(x,y,r,local,delay,seed){
+ const p=docCurve('whip',clamp((local-delay)/1.0,0,1));
+ if(p<=0)return;
+ ctx.save();
+ /* hand-drawn style circle, draws on */
+ ctx.strokeStyle=VOX_YELLOW;ctx.lineWidth=7;ctx.lineCap='round';
+ ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=8;
+ ctx.beginPath();
+ const a0=-Math.PI*.72,a1=a0+Math.PI*2.08*p;
+ for(let i=0;i<=40;i++){
+  const a=a0+(a1-a0)*i/40;
+  const rr=r*(1+Math.sin(a*3+seed)*.035);
+  const px=x+Math.cos(a)*rr*1.28,py=y+Math.sin(a)*rr*.82;
+  i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
+ ctx.stroke();
+ /* arrow from lower-left pointing into the circled detail */
+ const ap=docCurve('overshoot',clamp((local-delay-.55)/.7,0,1));
+ if(ap>0){
+  const sx=x-r*1.75,sy=y+r*1.25;
+  const ex=lerp(sx,x-r*.55,ap),ey=lerp(sy,y+r*.42,ap);
+  ctx.strokeStyle=VOX_YELLOW;ctx.lineWidth=8;
+  ctx.beginPath();ctx.moveTo(sx,sy);
+  ctx.quadraticCurveTo(sx+40,sy-90,ex,ey);ctx.stroke();
+  const ang=Math.atan2(ey-(sy-90),ex-(sx+40));
+  ctx.fillStyle=VOX_YELLOW;ctx.beginPath();
+  ctx.moveTo(ex,ey);
+  ctx.lineTo(ex-Math.cos(ang-.48)*42,ey-Math.sin(ang-.48)*42);
+  ctx.lineTo(ex-Math.cos(ang+.48)*42,ey-Math.sin(ang+.48)*42);
+  ctx.closePath();ctx.fill()}
+ ctx.restore()}
+function voxSourceCaption331(it,local){
+ if(!stOn())return;
+ const p=docCurve('whip',clamp((local-.9)/.8,0,1));
+ if(p<=0)return;
+ const label=stClean(project.subtitle||'');
+ const date='2025/26';
+ const text=(label?label+' · ':'')+date;
+ ctx.save();ctx.globalAlpha=p;
+ /* archive source bar, bottom-left inside frame */
+ const bx=118,by=902,bw=620,bh=64;
+ ctx.translate((1-p)*-70,0);
+ ctx.fillStyle='rgba(6,8,14,.88)';ctx.fillRect(bx,by,bw,bh);
+ ctx.fillStyle=VOX_YELLOW;ctx.fillRect(bx,by,12,bh);
+ /* yellow highlight swipe behind label */
+ ctx.globalAlpha=p*.85;ctx.fillStyle=VOX_YELLOW;
+ ctx.fillRect(bx+30,by+50,Math.min(430,bw-70)*p,7);
+ ctx.globalAlpha=p;ctx.textAlign='left';ctx.fillStyle='#ffffff';
+ const sz=stFit(text,bw-64,800,32);
+ ctx.font='800 '+sz+'px '+ST_FONT;
+ ctx.fillText(text,bx+32,by+42);
+ ctx.restore()}
+/* annotations + source caption on cutout photos & chapters */
+const _drawItemBasePrev331c=drawItemBase;
+drawItemBase=function(it,t,local){
+ _drawItemBasePrev331c(it,t,local);
+ if(!docOn())return;
+ if(it.kind==='image'){
+  voxAnnotate331(1130,470,215,local,1.15,it.seed||3);
+  voxSourceCaption331(it,local);
+ }else if(it.kind==='chapter'){
+  voxAnnotate331(1470,430,240,local,1.3,5);
+  /* yellow highlight accent under chapter title zone */
+  const hp=docCurve('whip',clamp((local-1.05)/.8,0,1));
+  if(hp>0){ctx.save();ctx.globalAlpha=.5*hp;ctx.fillStyle=VOX_YELLOW;
+   ctx.fillRect(122,618,430*hp,16);ctx.restore()}
+ }else if(it.kind==='newspaper'){
+  voxAnnotate331(1390,300,190,local,2.0,9);
+ }};
+/* --- In-world text: big titles sit on a perspective plane,
+   scale/skew with the infinite camera instead of flat overlay.
+   Track-matte reveal + tracking animation already in stLines. --- */
+const _stLinesPrev331c=stLines;
+stLines=function(text,cx,y,maxW,weight,size,color,local,delay,align){
+ if(size<56||!docOn())
+  return _stLinesPrev331c(text,cx,y,maxW,weight,size,color,local,delay,align);
+ const cam=infiniteCam331(local+(delay||0));
+ const p=docCurve('acceldecel',clamp((local-(delay||0))/1.1,0,1));
+ ctx.save();
+ ctx.translate(cx,y);
+ /* perspective plane: slight keystone skew + camera scale,
+    settles as the title lands in the scene */
+ ctx.transform(cam.scale,0.012*(1-p),-0.055*(1-p)+cam.rot*2.2,
+  cam.scale*(1-.05*(1-p)),cam.x*.35,cam.y*.35);
+ ctx.translate(-cx,-y);
+ const ret=_stLinesPrev331c(text,cx,y,maxW,weight,size,color,local,delay,align);
+ ctx.restore();
+ return ret};
+/* --- Quick punchy cuts: evidence <-> human moments.
+   Alternate short whip/cut transitions on photo/clip scenes,
+   keep smooth dissolves for chapters/award/closing. --- */
+const _buildAutoPrev331c=buildTimelineAuto;
+buildTimelineAuto=function(){
+ _buildAutoPrev331c();
+ if(!docOn())return;
+ let human=0;
+ timeline.forEach((it,i)=>{
+  if(it.kind==='image'||it.kind==='video'){
+   human++;
+   if(human%2===0){it.transition='whip';it.transDur=.5}
+   else if(human%3===0){it.transition='none';it.transDur=.12}
+   else{it.transition='blurdissolve';it.transDur=.8}
+  }
+  if(it.kind==='chart'){it.transition='zoomthrough';it.transDur=.65}
+  if(it.kind==='bignumber'){it.transition='zoomthrough';it.transDur=.6}
+ });
+ if(typeof renderTimeline==='function')renderTimeline();
+ sb331Render()};
 
 </script>
 </body></html>
